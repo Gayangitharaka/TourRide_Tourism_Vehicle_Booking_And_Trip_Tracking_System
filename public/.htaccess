@@ -1,0 +1,12 @@
+# TourRide - Apache Configuration
+# Place this in the public/ directory
+
+Options -Indexes
+
+# Remove .php extension from URLs (optional)
+RewriteEngine On
+
+# Handle front controller (if needed)
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]
