@@ -4,20 +4,20 @@
 
 /* CSS Custom Properties */
 :root {
-  --primary:      #0A3D62;
-  --primary-dark: #072d48;
-  --accent:       #E67E22;
-  --accent-dark:  #d35400;
-  --bg:           #F8F9FA;
+  --primary:      #182840;
+  --primary-dark: #101C2E;
+  --accent:       #0080F8;
+  --accent-dark:  #0066D6;
+  --bg:           #F4F7FB;
   --white:        #FFFFFF;
-  --text:         #2C3E50;
-  --text-muted:   #6c757d;
-  --success:      #27AE60;
-  --error:        #E74C3C;
-  --warning:      #F39C12;
-  --info:         #2980B9;
-  --border:       #DDE1E7;
-  --shadow:       rgba(10, 61, 98, 0.12);
+  --text:         #182840;
+  --text-muted:   #6B7C90;
+  --success:      #00A870;
+  --error:        #E04D46;
+  --warning:      #F0B038;
+  --info:         #0080F8;
+  --border:       #E2E8F0;
+  --shadow:       rgba(24, 40, 64, 0.08);
   --radius:       12px;
   --radius-sm:    8px;
   --transition:   0.3s ease;
@@ -108,12 +108,12 @@ img {
 .btn-primary {
   background: var(--accent);
   color: var(--white);
-  box-shadow: 0 4px 15px rgba(230, 126, 34, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 128, 248, 0.28);
 }
 
 .btn-primary:hover {
   background: var(--accent-dark);
-  box-shadow: 0 6px 20px rgba(230, 126, 34, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 128, 248, 0.35);
   transform: translateY(-1px);
   color: var(--white);
   text-decoration: none;
@@ -121,7 +121,7 @@ img {
 
 .btn-primary:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(230, 126, 34, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 128, 248, 0.25);
 }
 
 .btn-outline {

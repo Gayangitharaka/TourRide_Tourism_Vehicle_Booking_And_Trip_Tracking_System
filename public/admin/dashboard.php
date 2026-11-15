@@ -1,137 +1,65 @@
 <?php
-/**
- * TourRide - Transport Officer / Admin Dashboard
- */
-
-require_once __DIR__ . '/../../src/config/app.php';
 require_once __DIR__ . '/../../src/middleware/auth.php';
+require_once __DIR__ . '/../../src/helpers/ui.php';
+ui_guard(ROLE_TRANSPORT_OFFICER);
 
-if (getUserRole() !== 'TRANSPORT_OFFICER') {
-    header('Location: ' . getDashboardUrl(getUserRole()));
-    exit();
-}
-
-$userName = getUserName();
-$initials = strtoupper(substr($userName, 0, 1) . (strpos($userName, ' ') !== false ? substr($userName, strpos($userName, ' ') + 1, 1) : ''));
-$pageTitle = 'Admin Dashboard — ' . APP_NAME;
+ui_open([
+    'title' => 'Dashboard',
+    'heading' => 'Dashboard',
+    'active' => 'dashboard',
+    'breadcrumb' => 'Transport Officer',
+]);
 ?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><?= htmlspecialchars($pageTitle) ?></title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="<?= BASE_URL ?>/../assets/css/style.css" />
-  <link rel="stylesheet" href="<?= BASE_URL ?>/../assets/css/dashboard.css" />
-</head>
-<body>
-
-<div class="dashboard-layout">
-  <!-- Sidebar -->
-  <aside class="sidebar">
-    <div class="sidebar-logo">
-      <div class="sidebar-logo-icon">
-        <svg width="22" height="22" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect x="4" y="18" width="40" height="18" rx="4" fill="white" fill-opacity="0.9"/>
-          <rect x="8" y="12" width="28" height="10" rx="3" fill="white" fill-opacity="0.7"/>
-          <circle cx="13" cy="38" r="4" fill="#E67E22"/>
-          <circle cx="35" cy="38" r="4" fill="#E67E22"/>
-        </svg>
-      </div>
-      <div class="sidebar-logo-text">Tour<span>Ride</span></div>
-    </div>
-
-    <nav class="sidebar-nav">
-      <div class="sidebar-section-title">Management</div>
-      <a href="<?= BASE_URL ?>/admin/dashboard.php" class="sidebar-nav-item active">
-        <span class="nav-icon">🏠</span> Dashboard
-      </a>
-      <a href="#" class="sidebar-nav-item">
-        <span class="nav-icon">📋</span> Bookings
-      </a>
-      <a href="#" class="sidebar-nav-item">
-        <span class="nav-icon">🚐</span> Vehicles
-      </a>
-      <a href="#" class="sidebar-nav-item">
-        <span class="nav-icon">👨‍✈️</span> Drivers
-      </a>
-      <a href="#" class="sidebar-nav-item">
-        <span class="nav-icon">🗺️</span> Active Trips
-      </a>
-
-      <div class="sidebar-section-title">Admin</div>
-      <a href="#" class="sidebar-nav-item">
-        <span class="nav-icon">👥</span> User Management
-      </a>
-      <a href="#" class="sidebar-nav-item">
-        <span class="nav-icon">📊</span> Reports
-      </a>
-      <a href="#" class="sidebar-nav-item">
-        <span class="nav-icon">⚙️</span> Settings
-      </a>
-    </nav>
-
-    <div class="sidebar-footer">
-      <div class="sidebar-user">
-        <div class="sidebar-avatar"><?= htmlspecialchars($initials) ?></div>
-        <div class="sidebar-user-info">
-          <div class="sidebar-user-name"><?= htmlspecialchars($userName) ?></div>
-          <div class="sidebar-user-role">Transport Officer</div>
-        </div>
-      </div>
-      <a href="<?= BASE_URL ?>/logout.php" class="sidebar-logout">
-        <span>🚪</span> Sign Out
-      </a>
-    </div>
-  </aside>
-
-  <!-- Main Content -->
-  <div class="dashboard-main">
-    <div class="topbar">
-      <div>
-        <div class="topbar-title">Admin Dashboard</div>
-        <div class="topbar-breadcrumb">TourRide › Transport Officer</div>
-      </div>
-      <div class="topbar-right">
-        <span class="topbar-greeting hide-mobile">Welcome, <strong><?= htmlspecialchars(explode(' ', $userName)[0]) ?></strong>!</span>
-        <a href="<?= BASE_URL ?>/logout.php" class="btn btn-outline" style="padding:0.5rem 1rem;font-size:0.88rem;">Sign Out</a>
-      </div>
-    </div>
-
-    <div class="dashboard-content">
-      <div class="stat-grid">
-        <div class="stat-card">
-          <div class="stat-icon stat-icon-blue">📋</div>
-          <div><div class="stat-value">0</div><div class="stat-label">Total Bookings</div></div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon stat-icon-orange">🚐</div>
-          <div><div class="stat-value">0</div><div class="stat-label">Vehicles</div></div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon stat-icon-green">👨‍✈️</div>
-          <div><div class="stat-value">0</div><div class="stat-label">Drivers</div></div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-icon stat-icon-red">🗺️</div>
-          <div><div class="stat-value">0</div><div class="stat-label">Active Trips</div></div>
-        </div>
-      </div>
-
-      <div class="coming-soon-card">
-        <span class="coming-soon-icon">🛠️</span>
-        <h2 class="coming-soon-title">Admin Control Panel</h2>
-        <p class="coming-soon-desc">
-          The Transport Officer management dashboard is under construction. You'll be able to manage bookings,
-          assign vehicles and drivers, oversee active trips, and generate reports.
-        </p>
-        <a href="<?= BASE_URL ?>/logout.php" class="btn btn-outline">Sign Out</a>
-      </div>
-    </div>
-  </div>
+<div class="stat-grid">
+  <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/bookings.php?status=Pending">
+    <div class="stat-icon stat-icon-orange"><?= ui_icon('list') ?></div>
+    <div><div class="stat-value">8</div><div class="stat-label">Pending Bookings</div></div>
+  </a>
+  <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/trips.php">
+    <div class="stat-icon stat-icon-blue"><?= ui_icon('calendar') ?></div>
+    <div><div class="stat-value">12</div><div class="stat-label">Today's Trips</div></div>
+  </a>
+  <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/trips.php">
+    <div class="stat-icon stat-icon-green"><?= ui_icon('route') ?></div>
+    <div><div class="stat-value">4</div><div class="stat-label">Active Trips</div></div>
+  </a>
+  <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/vehicles.php?status=Available">
+    <div class="stat-icon stat-icon-red"><?= ui_icon('car') ?></div>
+    <div><div class="stat-value">14</div><div class="stat-label">Available Vehicles</div></div>
+  </a>
 </div>
-
-</body>
-</html>
+<div class="two-col">
+  <section class="table-card">
+    <div class="toolbar" style="padding:1rem 1rem 0;">
+      <h2 style="color:var(--primary);font-size:1.1rem;">Recent Bookings</h2>
+      <a class="section-link" href="<?= e(BASE_URL) ?>/admin/bookings.php">View all →</a>
+    </div>
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Customer</th><th>Trip Type</th><th>Status</th><th>Date</th></tr></thead>
+      <tbody>
+        <?php foreach (sample_admin_bookings() as $row): ?>
+          <tr>
+            <td><a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= e($row['id']) ?>"><?= e($row['id']) ?></a></td>
+            <td><?= e($row['customer']) ?></td>
+            <td><?= e($row['type']) ?></td>
+            <td><?= ui_status($row['status']) ?></td>
+            <td><?= e($row['date']) ?></td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+  </section>
+  <aside class="panel" style="padding:1.15rem 1.25rem;">
+    <h2>Upcoming Maintenance</h2>
+    <ul class="mini-list">
+      <?php foreach (sample_upcoming_maintenance() as $item): ?>
+        <li>
+          <span><strong><?= e($item['reg']) ?></strong><br><?= e($item['service']) ?></span>
+          <?= ui_status($item['status']) ?>
+        </li>
+      <?php endforeach; ?>
+    </ul>
+    <a class="section-link" href="<?= e(BASE_URL) ?>/admin/maintenance-due.php">View all →</a>
+  </aside>
+</div>
+<?php ui_close(); ?>

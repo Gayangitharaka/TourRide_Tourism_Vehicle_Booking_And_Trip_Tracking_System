@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # TourRide — Tourism Vehicle Booking and Trip Tracking System
 
 A role-based PHP web application for managing tourism vehicle bookings, trip tracking, drivers, and fleet maintenance.
@@ -95,3 +96,6 @@ define('BASE_URL', '/TourRide_Tourism_Vehicle_Booking_And_Trip_Tracking_System/p
 - Session fixation prevention (`session_regenerate_id`)
 - HttpOnly, SameSite=Strict session cookies
 - Role-based access control on all dashboard pages
+=======
+# Tour Ride-Tourism Vehicle Booking and Trip Tracking System
+>>>>>>> 558f306f51c01c9fbe7c7a8acb6005c1596e1b6f

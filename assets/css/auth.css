@@ -21,7 +21,7 @@
   padding: 3rem 3.5rem;
   overflow: hidden;
   color: white;
-  background: linear-gradient(135deg, #0A3D62 0%, #1a6a9a 50%, #0d5080 100%);
+  background: linear-gradient(160deg, #101C2E 0%, #182840 55%, #1E4E86 100%);
 }
 
 /* Animated gradient overlay */
@@ -31,10 +31,10 @@
   inset: 0;
   background: linear-gradient(
     220deg,
-    rgba(230,126,34,0.18) 0%,
-    rgba(10,61,98,0.0)   30%,
-    rgba(0,150,180,0.12) 60%,
-    rgba(230,126,34,0.08) 100%
+    rgba(0,128,248,0.22) 0%,
+    rgba(24,40,64,0.0)   30%,
+    rgba(0,128,248,0.12) 60%,
+    rgba(0,128,248,0.08) 100%
   );
   animation: gradientShift 8s ease-in-out infinite alternate;
 }
@@ -79,7 +79,7 @@
   height: 180px;
   bottom: 100px;
   right: 60px;
-  background: rgba(230,126,34,0.12);
+  background: rgba(0,128,248,0.16);
   animation: float 9s ease-in-out infinite reverse;
 }
 
@@ -124,7 +124,7 @@
 }
 
 .brand-logo-text span {
-  color: var(--accent, #E67E22);
+  color: white;
 }
 
 .brand-tagline {
@@ -145,7 +145,7 @@
 
 .brand-heading em {
   font-style: normal;
-  color: #f0a060;
+  color: #7CB8FF;
 }
 
 .brand-description {
@@ -193,9 +193,9 @@
   height: 3px;
   background: linear-gradient(90deg,
     transparent 0%,
-    rgba(230,126,34,0.4) 20%,
-    rgba(230,126,34,0.8) 50%,
-    rgba(230,126,34,0.4) 80%,
+    rgba(0,128,248,0.35) 20%,
+    rgba(0,128,248,0.85) 50%,
+    rgba(0,128,248,0.35) 80%,
     transparent 100%
   );
   animation: journeyLine 3s ease-in-out infinite;
@@ -234,7 +234,7 @@
 .auth-form-title {
   font-size: 2rem;
   font-weight: 800;
-  color: var(--primary, #0A3D62);
+  color: var(--primary, #182840);
   line-height: 1.2;
   margin-bottom: 0.4rem;
 }
@@ -265,7 +265,7 @@
 }
 
 .input-wrapper:focus-within .input-icon {
-  color: var(--primary, #0A3D62);
+  color: var(--primary, #182840);
 }
 
 /* Password toggle */
@@ -283,7 +283,7 @@
 }
 
 .input-wrapper .pw-toggle:hover {
-  color: var(--primary, #0A3D62);
+  color: var(--primary, #182840);
 }
 
 /* ---- Remember Me / Checkbox ---- */
@@ -297,7 +297,7 @@
 .form-check input[type="checkbox"] {
   width: 17px;
   height: 17px;
-  accent-color: var(--accent, #E67E22);
+  accent-color: var(--accent, #0080F8);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -318,7 +318,7 @@
 
 .forgot-link {
   font-size: 0.88rem;
-  color: var(--accent, #E67E22);
+  color: var(--accent, #0080F8);
 }
 
 .forgot-link:hover {
@@ -334,12 +334,12 @@
 }
 
 .auth-switch-text a {
-  color: var(--primary, #0A3D62);
+  color: var(--accent, #0080F8);
   font-weight: 600;
 }
 
 .auth-switch-text a:hover {
-  color: var(--accent, #E67E22);
+  color: var(--accent-dark, #0066D6);
   text-decoration: underline;
 }
 
@@ -383,11 +383,11 @@
 /* ---- Section Note (Info box) ---- */
 .info-note {
   background: rgba(10,61,98,0.06);
-  border-left: 3px solid var(--primary, #0A3D62);
+  border-left: 3px solid var(--primary, #182840);
   padding: 0.65rem 1rem;
   border-radius: 0 var(--radius-sm, 8px) var(--radius-sm, 8px) 0;
   font-size: 0.85rem;
-  color: var(--primary, #0A3D62);
+  color: var(--primary, #182840);
   margin-bottom: 1.25rem;
 }
 

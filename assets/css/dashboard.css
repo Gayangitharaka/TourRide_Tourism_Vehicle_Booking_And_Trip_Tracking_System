@@ -10,7 +10,7 @@
 .dashboard-layout {
   display: flex;
   min-height: 100vh;
-  background: #F0F4F8;
+  background: #F3F6FA;
 }
 
 /* ---- Sidebar ---- */
@@ -53,7 +53,7 @@
 }
 
 .sidebar-logo-text span {
-  color: var(--accent);
+  color: white;
 }
 
 .sidebar-nav {
@@ -87,13 +87,16 @@
   background: rgba(255,255,255,0.08);
   color: white;
   text-decoration: none;
-  border-left-color: rgba(230,126,34,0.5);
+  border-left-color: transparent;
 }
 
 .sidebar-nav-item.active {
-  background: rgba(255,255,255,0.1);
+  background: var(--accent);
   color: white;
-  border-left-color: var(--accent);
+  border-left-color: transparent;
+  border-radius: 8px;
+  margin: 0.15rem 0.75rem;
+  padding-left: 0.85rem;
 }
 
 .sidebar-nav-item .nav-icon {
@@ -290,7 +293,7 @@
 }
 
 .stat-icon-blue   { background: rgba(10,61,98,0.1);  }
-.stat-icon-orange { background: rgba(230,126,34,0.1); }
+.stat-icon-orange { background: rgba(0,128,248,0.12); }
 .stat-icon-green  { background: rgba(39,174,96,0.1);  }
 .stat-icon-red    { background: rgba(231,76,60,0.1);  }
 
@@ -310,12 +313,39 @@
 
 /* ---- Mobile Sidebar Toggle ---- */
 @media (max-width: 900px) {
+  .dashboard-layout {
+    flex-direction: column;
+  }
+
   .sidebar {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    position: sticky;
+    flex-direction: row;
+    align-items: stretch;
+    overflow-x: auto;
+  }
+
+  .sidebar-logo,
+  .sidebar-footer,
+  .sidebar-section-title {
     display: none;
   }
 
-  .dashboard-layout {
-    flex-direction: column;
+  .sidebar-nav {
+    display: flex;
+    padding: 0;
+  }
+
+  .sidebar-nav-item {
+    white-space: nowrap;
+    border-left: none;
+    border-bottom: 3px solid transparent;
+  }
+
+  .sidebar-nav-item.active {
+    border-bottom-color: var(--accent);
   }
 
   .dashboard-content {

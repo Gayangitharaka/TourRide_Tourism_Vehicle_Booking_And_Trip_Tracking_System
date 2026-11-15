@@ -4,7 +4,7 @@
  */
 
 require_once __DIR__ . '/../src/config/app.php';
-require_once __DIR__ . '/../src/config/session.php';
+require_once __DIR__ . '/../src/helpers/ui.php';
 
 startSession();
 
@@ -51,8 +51,8 @@ $pageTitle = 'Sign In — ' . APP_NAME;
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- Styles -->
-  <link rel="stylesheet" href="<?= BASE_URL ?>/../assets/css/style.css" />
-  <link rel="stylesheet" href="<?= BASE_URL ?>/../assets/css/auth.css" />
+  <link rel="stylesheet" href="<?= e(ui_css('style.css')) ?>" />
+  <link rel="stylesheet" href="<?= e(ui_css('auth.css')) ?>" />
 
   <style>
     /* Inline critical tweaks */
@@ -77,8 +77,8 @@ $pageTitle = 'Sign In — ' . APP_NAME;
           <svg width="30" height="30" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
             <rect x="4" y="18" width="40" height="18" rx="4" fill="white" fill-opacity="0.9"/>
             <rect x="8" y="12" width="28" height="10" rx="3" fill="white" fill-opacity="0.7"/>
-            <circle cx="13" cy="38" r="4" fill="#E67E22"/>
-            <circle cx="35" cy="38" r="4" fill="#E67E22"/>
+            <circle cx="13" cy="38" r="4" fill="#0080F8"/>
+            <circle cx="35" cy="38" r="4" fill="#0080F8"/>
             <rect x="2" y="22" width="4" height="8" rx="2" fill="white" fill-opacity="0.6"/>
             <rect x="42" y="22" width="4" height="8" rx="2" fill="white" fill-opacity="0.6"/>
             <path d="M20 18V12" stroke="white" stroke-width="1.5" stroke-opacity="0.5"/>
@@ -128,14 +128,14 @@ $pageTitle = 'Sign In — ' . APP_NAME;
       <div class="brand-logo hide-desktop mb-4" style="justify-content:center;">
         <div class="brand-logo-icon" style="background:rgba(10,61,98,0.1);">
           <svg width="26" height="26" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="4" y="18" width="40" height="18" rx="4" fill="#0A3D62"/>
+            <rect x="4" y="18" width="40" height="18" rx="4" fill="#182840"/>
             <rect x="8" y="12" width="28" height="10" rx="3" fill="#1a6a9a"/>
-            <circle cx="13" cy="38" r="4" fill="#E67E22"/>
-            <circle cx="35" cy="38" r="4" fill="#E67E22"/>
+            <circle cx="13" cy="38" r="4" fill="#0080F8"/>
+            <circle cx="35" cy="38" r="4" fill="#0080F8"/>
           </svg>
         </div>
         <div>
-          <div class="brand-logo-text" style="color:#0A3D62;">Tour<span>Ride</span></div>
+          <div class="brand-logo-text" style="color:#182840;">Tour<span>Ride</span></div>
         </div>
       </div>
 
@@ -234,7 +234,7 @@ $pageTitle = 'Sign In — ' . APP_NAME;
             <input type="checkbox" name="remember_me" id="remember_me" value="1" />
             <span>Remember me</span>
           </label>
-          <a href="#" class="forgot-link">Forgot password?</a>
+          <a href="<?= BASE_URL ?>/forgot-password.php" class="forgot-link">Forgot password?</a>
         </div>
 
         <!-- Submit -->
@@ -250,6 +250,9 @@ $pageTitle = 'Sign In — ' . APP_NAME;
       <p class="auth-switch-text">
         Don't have an account?
         <a href="<?= BASE_URL ?>/signup.php">Create one for free</a>
+      </p>
+      <p class="auth-switch-text mt-3">
+        <a href="<?= BASE_URL ?>/index.php">Back to home</a>
       </p>
 
     </div><!-- /scroll-inner -->
