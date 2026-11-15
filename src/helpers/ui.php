@@ -272,6 +272,42 @@ function ui_pager(int $pages = 3): string
     return $html;
 }
 
+function ui_auth_close(): void
+{
+    echo '</main></div><script src="' . e(BASE_URL) . '/../assets/js/auth.js"></script></body></html>';
+}
+
+function ui_auth_open(string $title, string $cornerHref, string $cornerLabel): void
+{
+    $photo = BASE_URL . '/../assets/images/2.jpg';
+    ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><?= e($title) ?> — <?= e(APP_NAME) ?></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="<?= e(ui_css('style.css')) ?>" />
+  <link rel="stylesheet" href="<?= e(ui_css('auth.css')) ?>" />
+</head>
+<body class="fig-auth">
+<div class="fig-auth-bg" style="background-image:url('<?= e($photo) ?>')">
+  <header class="fig-auth-bar">
+    <a class="fig-brand" href="<?= e(BASE_URL) ?>/index.php">
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="#182840" d="M2 20 10 5l3.2 6.2L16 8l6 12H2z"/></svg>
+      TourRide
+    </a>
+    <a class="fig-corner" href="<?= e($cornerHref) ?>">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 19.2a7 7 0 0 1 14 0"/></svg>
+      <?= e($cornerLabel) ?>
+    </a>
+  </header>
+  <main class="fig-auth-main">
+    <?php
+}
+
 function ui_public_open(string $title, string $active = 'home'): void
 {
     startSession();

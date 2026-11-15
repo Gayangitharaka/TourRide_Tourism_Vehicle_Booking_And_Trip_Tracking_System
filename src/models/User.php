@@ -35,6 +35,20 @@ class User
         return $user ?: null;
     }
 
+    public function findByPhone(string $phone): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT user_id, full_name, email, phone, password_hash, role, account_status
+             FROM users
+             WHERE phone = :phone
+             LIMIT 1'
+        );
+        $stmt->execute([':phone' => $phone]);
+        $user = $stmt->fetch();
+
+        return $user ?: null;
+    }
+
     /**
      * Check if an email already exists in the users table
      *

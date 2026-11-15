@@ -33,16 +33,18 @@ class AuthController
             return;
         }
 
-        $email    = sanitize($_POST['email'] ?? '');
+        $identity = sanitize($_POST['email'] ?? '');
         $password = $_POST['password'] ?? '';   // Do NOT sanitize password before verify
 
         $errors = [];
+        $isEmail = str_contains($identity, '@');
 
-        // --- Server-side Validation ---
-        if (!validateRequired($email)) {
-            $errors['email'] = 'Email address is required.';
-        } elseif (!validateEmail($email)) {
+        if (!validateRequired($identity)) {
+            $errors['email'] = 'Email or phone is required.';
+        } elseif ($isEmail && !validateEmail($identity)) {
             $errors['email'] = 'Please enter a valid email address.';
+        } elseif (!$isEmail && !validatePhone($identity)) {
+            $errors['email'] = 'Enter a valid email or Sri Lanka phone number.';
         }
 
         if (!validateRequired($password)) {
@@ -53,17 +55,18 @@ class AuthController
 
         if (!empty($errors)) {
             $_SESSION['login_errors']  = $errors;
-            $_SESSION['login_old']     = ['email' => $email];
+            $_SESSION['login_old']     = ['email' => $identity];
             $this->redirectToLogin();
             return;
         }
 
-        // --- Authenticate ---
-        $user = $this->userModel->findByEmail($email);
+        $user = $isEmail
+            ? $this->userModel->findByEmail($identity)
+            : $this->userModel->findByPhone($identity);
 
         if ($user === null || !$this->userModel->verifyPassword($password, $user['password_hash'])) {
-            $_SESSION['login_errors'] = ['general' => 'Invalid email or password. Please try again.'];
-            $_SESSION['login_old']    = ['email' => $email];
+            $_SESSION['login_errors'] = ['general' => 'Invalid email, phone, or password. Please try again.'];
+            $_SESSION['login_old']    = ['email' => $identity];
             $this->redirectToLogin();
             return;
         }

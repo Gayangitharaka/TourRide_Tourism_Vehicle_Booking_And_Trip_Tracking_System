@@ -448,3 +448,163 @@
     font-size: 1.6rem;
   }
 }
+
+/* Figma auth: centered card over the Sigiriya photo */
+.fig-auth {
+  min-height: 100vh;
+  margin: 0;
+  background: #e8eef3;
+}
+
+.fig-auth-bg {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: #e8eef3;
+  background-position: right center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.fig-auth-bg::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #e8eef3 0%, rgba(232, 238, 243, 0.92) 34%, rgba(232, 238, 243, 0.35) 62%, rgba(232, 238, 243, 0.08) 100%);
+}
+
+.fig-auth-bar,
+.fig-auth-main {
+  position: relative;
+  z-index: 1;
+}
+
+.fig-auth-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.35rem 2.4rem;
+}
+
+.fig-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #182840;
+  font-weight: 700;
+  font-size: 1.15rem;
+  text-decoration: none;
+}
+
+.fig-corner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: #182840;
+  background: #fff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  box-shadow: 0 8px 22px rgba(24, 40, 64, 0.28);
+}
+
+.fig-corner:hover {
+  color: #fff;
+  background: #0080f8;
+}
+
+.fig-auth-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 1.25rem 3rem;
+}
+
+.fig-card {
+  width: min(460px, 100%);
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(24, 40, 64, 0.16);
+  padding: 2.1rem 2rem 1.6rem;
+}
+
+.fig-card h1 {
+  margin: 0;
+  color: #182840;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.fig-sub {
+  margin: 0.35rem 0 1.35rem;
+  color: #6b7c90;
+  font-size: 0.95rem;
+}
+
+.fig-card .form-control:focus {
+  border-color: #0080f8;
+  box-shadow: 0 0 0 3px rgba(0, 128, 248, 0.14);
+}
+
+.fig-card .input-wrapper .form-control {
+  padding-left: 1rem;
+  padding-right: 2.6rem;
+}
+
+.fig-card .btn-full {
+  margin-top: 0.35rem;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.fig-legal,
+.fig-switch {
+  text-align: center;
+  font-size: 0.9rem;
+  color: #6b7c90;
+}
+
+.fig-legal {
+  margin: 0.9rem 0 0;
+}
+
+.fig-legal a,
+.fig-switch a {
+  color: #0080f8;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fig-switch {
+  margin: 1rem 0 0;
+}
+
+.fig-card .login-extras {
+  margin-top: -0.2rem;
+}
+
+.fig-card .form-check {
+  margin-bottom: 0;
+  color: #182840;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 720px) {
+  .fig-auth-bg {
+    background-position: center top;
+  }
+
+  .fig-auth-bar {
+    padding: 1rem 1.1rem;
+  }
+
+  .fig-card {
+    padding: 1.6rem 1.15rem 1.3rem;
+  }
+}

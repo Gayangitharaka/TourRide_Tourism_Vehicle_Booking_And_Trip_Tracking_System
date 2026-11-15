@@ -25,7 +25,7 @@ ui_public_open('Vehicles', 'vehicles');
 ?>
 <main class="page-section">
   <h1>Available Vehicles</h1>
-  <p class="lead">Choose from our range of comfortable and reliable vehicles.</p>
+  <p class="lead"><?php if (!empty($_GET['destination'])): ?>Rides toward <?= e((string) $_GET['destination']) ?>. <?php endif; ?>Choose from our range of comfortable and reliable vehicles.</p>
   <form class="search-card" method="get" action="<?= e(BASE_URL) ?>/vehicles.php" style="box-shadow:none;border:1px solid var(--border);margin-bottom:1.4rem;">
     <div class="form-group">
       <label class="form-label" for="type">Vehicle Type</label>

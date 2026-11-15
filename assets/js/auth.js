@@ -193,6 +193,13 @@ function initConfirmPassword() {
 /* ============================================================
    Login Form Validation
    ============================================================ */
+function identityError(val) {
+  const v = (val || '').trim();
+  if (!v) return 'Email or phone is required.';
+  if (v.includes('@')) return validators.email(v);
+  return validators.phone(v);
+}
+
 function initLoginForm() {
   const form = document.getElementById('loginForm');
   if (!form) return;
@@ -203,7 +210,7 @@ function initLoginForm() {
     const emailVal = document.getElementById('email')?.value || '';
     const pwVal    = document.getElementById('password')?.value || '';
 
-    const emailErr = validators.email(emailVal);
+    const emailErr = identityError(emailVal);
     const pwErr    = validators.password(pwVal);
 
     if (emailErr) { showError('email', emailErr); valid = false; }
@@ -221,14 +228,14 @@ function initLoginForm() {
     const btn = form.querySelector('button[type="submit"]');
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = '<span class="spinner"></span> Signing in…';
+      btn.innerHTML = '<span class="spinner"></span> Logging in…';
     }
   });
 
   // Inline validation on blur
   document.getElementById('email')?.addEventListener('blur', () => {
     const v = document.getElementById('email').value;
-    const err = validators.email(v);
+    const err = identityError(v);
     if (err) showError('email', err); else clearError('email');
   });
 
