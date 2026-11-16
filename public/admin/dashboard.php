@@ -1,7 +1,10 @@
 <?php
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
+require_once __DIR__ . '/../../src/models/Vehicle.php';
 ui_guard(ROLE_TRANSPORT_OFFICER);
+
+$availableVehicles = (new Vehicle())->countStatus('AVAILABLE');
 
 ui_open([
     'title' => 'Dashboard',
@@ -25,7 +28,7 @@ ui_open([
   </a>
   <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/vehicles.php?status=Available">
     <div class="stat-icon stat-icon-red"><?= ui_icon('car') ?></div>
-    <div><div class="stat-value">14</div><div class="stat-label">Available Vehicles</div></div>
+    <div><div class="stat-value"><?= (int) $availableVehicles ?></div><div class="stat-label">Available Vehicles</div></div>
   </a>
 </div>
 <div class="two-col">

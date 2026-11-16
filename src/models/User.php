@@ -153,4 +153,64 @@ class User
 
         return $user ?: null;
     }
+
+    public function emailTaken(string $email, ?int $exceptUserId = null): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM users WHERE email = :email';
+        $params = [':email' => $email];
+        if ($exceptUserId !== null) {
+            $sql .= ' AND user_id <> :user_id';
+            $params[':user_id'] = $exceptUserId;
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    public function phoneTaken(string $phone, ?int $exceptUserId = null): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM users WHERE phone = :phone';
+        $params = [':phone' => $phone];
+        if ($exceptUserId !== null) {
+            $sql .= ' AND user_id <> :user_id';
+            $params[':user_id'] = $exceptUserId;
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    public function updateProfile(int $userId, string $fullName, string $email, ?string $phone): void
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE users
+             SET full_name = :full_name, email = :email, phone = :phone
+             WHERE user_id = :user_id'
+        );
+        $stmt->execute([
+            ':full_name' => $fullName,
+            ':email' => $email,
+            ':phone' => $phone,
+            ':user_id' => $userId,
+        ]);
+    }
+
+    public function updatePassword(int $userId, string $plain): void
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE users SET password_hash = :password_hash WHERE user_id = :user_id'
+        );
+        $stmt->execute([
+            ':password_hash' => $this->hashPassword($plain),
+            ':user_id' => $userId,
+        ]);
+    }
+
+    public function delete(int $userId): void
+    {
+        $stmt = $this->db->prepare('DELETE FROM users WHERE user_id = :user_id');
+        $stmt->execute([':user_id' => $userId]);
+    }
 }

@@ -221,6 +221,10 @@ function ui_open(array $options): void
     </header>
     <div class="dashboard-content">
     <?php
+    $flash = getFlash();
+    if ($flash) {
+        echo '<div class="alert alert-' . e($flash['type']) . '" role="status">' . e($flash['message']) . '</div>';
+    }
     if (!empty($_GET['saved'])) {
         echo '<div class="alert alert-success" role="status">Details captured for this preview. They will be stored when the backend is connected.</div>';
     }
