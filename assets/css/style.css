@@ -126,6 +126,13 @@ img {
   box-shadow: 0 2px 8px rgba(0, 128, 248, 0.25);
 }
 
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
 .btn-outline {
   background: var(--white);
   color: var(--primary);

@@ -160,18 +160,70 @@ class Booking
 
             $pay = $this->db->prepare(
                 'INSERT INTO payments (booking_id, amount, payment_reference, payment_method, payment_status, payment_date)
-                 VALUES (:booking_id, :amount, :reference, :method, :status, NOW())'
+                 VALUES (:booking_id, :amount, NULL, :method, \'PENDING\', NULL)'
             );
             $pay->execute([
                 ':booking_id' => $id,
                 ':amount' => $amount,
-                ':reference' => 'SANDBOX-' . $id,
-                ':method' => 'Sandbox card',
-                ':status' => 'SUCCESS',
+                ':method' => 'PayHere',
             ]);
             $this->db->commit();
 
             return $id;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function applyGatewayPayment(int $bookingId, string $status, string $reference, string $method, string $paidAmount): bool
+    {
+        if (!in_array($status, ['SUCCESS', 'FAILED', 'CANCELLED', 'PENDING'], true)) {
+            return false;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                'SELECT payment_status, amount FROM payments WHERE booking_id = :id LIMIT 1 FOR UPDATE'
+            );
+            $stmt->execute([':id' => $bookingId]);
+            $row = $stmt->fetch();
+            if (!$row) {
+                $this->db->rollBack();
+                return false;
+            }
+            if ($row['payment_status'] === 'SUCCESS') {
+                $this->db->commit();
+                return $status === 'SUCCESS';
+            }
+            $paidAmount = str_replace(',', '', $paidAmount);
+            if ($status === 'SUCCESS' && number_format((float) $row['amount'], 2, '.', '') !== number_format((float) $paidAmount, 2, '.', '')) {
+                $this->db->rollBack();
+                return false;
+            }
+            if ($status === 'PENDING') {
+                $this->db->commit();
+                return true;
+            }
+
+            $this->db->prepare(
+                'UPDATE payments
+                 SET payment_status = :status, payment_reference = :reference, payment_method = :method,
+                     payment_date = CASE WHEN :paid = 1 THEN NOW() ELSE payment_date END
+                 WHERE booking_id = :id'
+            )->execute([
+                ':status' => $status,
+                ':reference' => $reference === '' ? null : substr($reference, 0, 100),
+                ':method' => substr($method, 0, 50),
+                ':paid' => $status === 'SUCCESS' ? 1 : 0,
+                ':id' => $bookingId,
+            ]);
+            $this->db->commit();
+
+            return true;
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -322,6 +374,12 @@ class Booking
             if (!in_array($booking['status'], ['PENDING', 'APPROVED'], true)) {
                 $this->db->rollBack();
                 return 'This booking is no longer waiting for a vehicle and driver.';
+            }
+            $payment = $this->db->prepare('SELECT payment_status FROM payments WHERE booking_id = :id LIMIT 1 FOR UPDATE');
+            $payment->execute([':id' => $bookingId]);
+            if ((string) $payment->fetchColumn() !== 'SUCCESS') {
+                $this->db->rollBack();
+                return 'This booking cannot be assigned until the PayHere payment succeeds.';
             }
 
             $vehicle = $this->lockVehicle($vehicleId);

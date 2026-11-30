@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
 require_once __DIR__ . '/../../src/models/Booking.php';
+require_once __DIR__ . '/../../src/helpers/payhere.php';
 ui_guard(ROLE_CUSTOMER);
 
 $bookings = new Booking();
@@ -36,10 +37,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
     $errors = $bookings->validate($fields);
+    $payer = payhere_payer((int) getUserId());
+    if (!payhere_ready()) {
+        $errors['general'] = 'PayHere sandbox keys are not set up yet. Add them in src/config/payhere.local.php.';
+    } elseif ($payer === null || !filter_var($payer['email'], FILTER_VALIDATE_EMAIL)) {
+        $errors['general'] = 'A valid email is required before payment.';
+    } elseif (!preg_match('/^\+?\d{9,15}$/', $payer['phone'])) {
+        $errors['general'] = 'Your account needs a valid phone number before payment.';
+    }
     if ($errors === []) {
         try {
             $savedId = $bookings->create((int) getUserId(), $fields, $quote);
-            header('Location: ' . BASE_URL . '/customer/book.php?step=3&id=' . $savedId);
+            header('Location: ' . BASE_URL . '/customer/payhere-start.php?id=' . $savedId);
             exit();
         } catch (RuntimeException $e) {
             $errors['general'] = $e->getMessage();
@@ -133,8 +142,8 @@ if ($step === 1):
       <div class="form-error"><?= e($message) ?></div>
     <?php endforeach; ?>
     <div class="pay-brand">
-      <strong>Credit / Debit Card</strong>
-      <span class="visa-pill">VISA</span>
+      <strong>PayHere sandbox</strong>
+      <span class="visa-pill">TEST</span>
     </div>
     <form method="post" action="<?= e(BASE_URL) ?>/customer/book.php">
       <input type="hidden" name="csrf_token" value="<?= e(generateCsrfToken()) ?>" />
@@ -147,24 +156,13 @@ if ($step === 1):
       <input type="hidden" name="time" value="<?= e($fields['time']) ?>" />
       <input type="hidden" name="passengers" value="<?= e($fields['passengers']) ?>" />
       <input type="hidden" name="notes" value="<?= e($fields['notes']) ?>" />
-      <div class="form-group">
-        <label class="form-label" for="card">Card Number</label>
-        <input class="form-control" id="card" inputmode="numeric" placeholder="1234 5678 9012 3456" autocomplete="off" />
-      </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label class="form-label" for="expiry">Expiry Date</label>
-          <input class="form-control" id="expiry" placeholder="MM / YY" autocomplete="off" />
-        </div>
-        <div class="form-group">
-          <label class="form-label" for="cvv">CVV</label>
-          <input class="form-control" id="cvv" placeholder="123" autocomplete="off" />
-        </div>
-      </div>
-      <p class="sandbox-note">Sandbox payment only. The card number is not stored, and no real money is charged. The request stays pending until a transport officer assigns a vehicle and driver.</p>
+      <p class="sandbox-note">Pay Now opens the free PayHere sandbox. The card is entered there, not saved here, and no real money is charged. Use Visa 4916217501611292, Mastercard 5307732125531191, or Amex 346781005510225, with any future expiry and any CVV. Any other card is declined.</p>
+      <?php if (!payhere_ready()): ?>
+        <div class="alert alert-warning" role="status">The sandbox keys are not in src/config/payhere.local.php yet. Copy payhere.example.php and add the Merchant ID, Merchant Secret, App ID, and App Secret from sandbox.payhere.lk. Add localhost under Integrations first.</div>
+      <?php endif; ?>
       <div class="form-actions">
         <a class="btn btn-outline" href="<?= e(BASE_URL) ?>/customer/book.php?step=1&vehicle=<?= e($catalogId) ?>&trip_type=<?= e($fields['trip_type']) ?>&pickup=<?= e($fields['pickup']) ?>&destination=<?= e($fields['destination']) ?>&date=<?= e($fields['date']) ?>&time=<?= e($fields['time']) ?>&passengers=<?= e($fields['passengers']) ?>&notes=<?= e($fields['notes']) ?>">Back</a>
-        <button class="btn btn-primary" type="submit">Pay Now</button>
+        <button class="btn btn-primary" type="submit" <?= payhere_ready() ? '' : 'disabled' ?>>Pay with PayHere</button>
       </div>
     </form>
   </section>
@@ -184,16 +182,21 @@ if ($step === 1):
   <div class="success-hero">
     <div class="success-mark">✓</div>
     <h2>Booking request sent</h2>
-    <p class="page-lead">Reference <strong><?= e(Booking::reference((int) $saved['booking_id'])) ?></strong> is pending. The sandbox payment was recorded. A transport officer will assign a vehicle and driver.</p>
+    <p class="page-lead">Reference <strong><?= e(Booking::reference((int) $saved['booking_id'])) ?></strong> is pending. <?= ($saved['payment_status'] ?? '') === 'SUCCESS' ? 'PayHere confirmed the sandbox payment. A transport officer will assign a vehicle and driver.' : 'The PayHere payment is not confirmed yet.' ?></p>
   </div>
   <div class="detail-row"><span>Status</span><strong><?= e(Booking::label($saved['status'])) ?></strong></div>
   <div class="detail-row"><span>Trip</span><strong><?= e($saved['trip_type']) ?></strong></div>
   <div class="detail-row"><span>When</span><strong><?= e(date('d M Y', strtotime((string) $saved['booking_date']))) ?>, <?= e(date('h:i A', strtotime((string) $saved['booking_time']))) ?></strong></div>
   <div class="detail-row"><span>Route</span><strong><?= e($saved['pickup_location']) ?> → <?= e($saved['destination']) ?></strong></div>
+  <div class="detail-row"><span>Payment</span><strong><?= e($saved['payment_status'] ?: 'PENDING') ?></strong></div>
   <div class="summary-total"><span>Total</span><span><?= e(ui_money($saved['total_amount'])) ?></span></div>
   <div class="form-actions">
     <a class="btn btn-outline" href="<?= e(BASE_URL) ?>/customer/bookings.php">My Bookings</a>
-    <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/customer/booking.php?id=<?= (int) $saved['booking_id'] ?>">View booking</a>
+    <?php if (($saved['payment_status'] ?? '') === 'PENDING'): ?>
+      <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/customer/payhere-start.php?id=<?= (int) $saved['booking_id'] ?>">Continue to PayHere</a>
+    <?php else: ?>
+      <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/customer/booking.php?id=<?= (int) $saved['booking_id'] ?>">View booking</a>
+    <?php endif; ?>
   </div>
 </section>
 <?php

@@ -87,9 +87,10 @@ class AuthController
             setcookie('remember_token', $token, time() + (86400 * 7), '/', '', false, true);
         }
 
-        // --- Redirect by Role ---
+        $next = (string) ($_SESSION['after_login'] ?? '');
+        unset($_SESSION['after_login']);
         $dashboardUrl = getDashboardUrl($user['role']);
-        header('Location: ' . $dashboardUrl);
+        header('Location: ' . (str_starts_with($next, BASE_URL . '/') ? $next : $dashboardUrl));
         exit();
     }
 

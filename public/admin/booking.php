@@ -33,7 +33,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $reference = Booking::reference((int) $booking['booking_id']);
-$canAssign = in_array($booking['status'], ['PENDING', 'APPROVED'], true) && empty($booking['trip_id']);
+$waiting = in_array($booking['status'], ['PENDING', 'APPROVED'], true) && empty($booking['trip_id']);
+$paid = ($booking['payment_status'] ?? '') === 'SUCCESS';
+$canAssign = $waiting && $paid;
 $vehicles = $canAssign ? $bookings->availableVehicles((string) $booking['booking_date'], (int) $booking['passenger_count']) : [];
 $drivers = $canAssign ? $bookings->availableDrivers((string) $booking['booking_date']) : [];
 $assignedVehicle = !empty($booking['vehicle_make'])
@@ -116,7 +118,7 @@ ui_open([
       </form>
     <?php else: ?>
       <h2>Assignment</h2>
-      <p class="page-lead"><?= $booking['status'] === 'REJECTED' ? 'This request was rejected.' : 'This booking already has its assignment.' ?></p>
+      <p class="page-lead"><?= $waiting && !$paid ? 'This booking is waiting for a successful PayHere sandbox payment.' : ($booking['status'] === 'REJECTED' ? 'This request was rejected.' : 'This booking already has its assignment.') ?></p>
       <?php if (!empty($booking['trip_status'])): ?>
         <div class="detail-row"><span>Trip</span><strong><?= e(Booking::tripLabel($booking['trip_status'])) ?></strong></div>
       <?php endif; ?>

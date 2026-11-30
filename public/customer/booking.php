@@ -45,9 +45,13 @@ ui_open([
     <?php if (!empty($booking['special_requests'])): ?>
       <div class="detail-row"><span>Notes</span><strong><?= e($booking['special_requests']) ?></strong></div>
     <?php endif; ?>
+    <div class="detail-row"><span>Payment</span><strong><?= e($booking['payment_status'] ?: '—') ?></strong></div>
     <div class="summary-total"><span>Total Amount</span><span><?= e(ui_money($booking['total_amount'])) ?></span></div>
     <div class="form-actions">
       <a class="btn btn-outline" href="<?= e(BASE_URL) ?>/customer/bookings.php">Back</a>
+      <?php if (($booking['payment_status'] ?? '') === 'PENDING'): ?>
+        <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/customer/payhere-start.php?id=<?= (int) $booking['booking_id'] ?>">Pay with PayHere</a>
+      <?php endif; ?>
       <?php if ($booking['status'] === 'IN_PROGRESS'): ?>
         <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/customer/tracking.php?ref=<?= e($reference) ?>">Live Tracking</a>
       <?php endif; ?>

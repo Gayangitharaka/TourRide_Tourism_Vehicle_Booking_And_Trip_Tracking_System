@@ -9,7 +9,9 @@ require_once __DIR__ . '/../src/helpers/ui.php';
 startSession();
 
 if (isLoggedIn()) {
-    header('Location: ' . getDashboardUrl(getUserRole()));
+    $next = (string) ($_SESSION['after_login'] ?? '');
+    unset($_SESSION['after_login']);
+    header('Location: ' . (str_starts_with($next, BASE_URL . '/') ? $next : getDashboardUrl(getUserRole())));
     exit();
 }
 
