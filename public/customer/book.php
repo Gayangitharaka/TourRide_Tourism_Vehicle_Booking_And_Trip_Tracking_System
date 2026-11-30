@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $errors = $bookings->validate($fields);
     $payer = payhere_payer((int) getUserId());
     if (!payhere_ready()) {
-        $errors['general'] = 'PayHere sandbox keys are not set up yet. Add them in src/config/payhere.local.php.';
+        $errors['general'] = 'PayHere sandbox keys are not set up yet. Add them in the .env file.';
     } elseif ($payer === null || !filter_var($payer['email'], FILTER_VALIDATE_EMAIL)) {
         $errors['general'] = 'A valid email is required before payment.';
     } elseif (!preg_match('/^\+?\d{9,15}$/', $payer['phone'])) {
@@ -158,7 +158,7 @@ if ($step === 1):
       <input type="hidden" name="notes" value="<?= e($fields['notes']) ?>" />
       <p class="sandbox-note">Pay Now opens the free PayHere sandbox. The card is entered there, not saved here, and no real money is charged. Use Visa 4916217501611292, Mastercard 5307732125531191, or Amex 346781005510225, with any future expiry and any CVV. Any other card is declined.</p>
       <?php if (!payhere_ready()): ?>
-        <div class="alert alert-warning" role="status">The sandbox keys are not in src/config/payhere.local.php yet. Copy payhere.example.php and add the Merchant ID, Merchant Secret, App ID, and App Secret from sandbox.payhere.lk. Add localhost under Integrations first.</div>
+        <div class="alert alert-warning" role="status">The sandbox keys are not in the .env file yet. Copy .env.example to .env and add the Merchant ID, Merchant Secret, App ID, and App Secret from sandbox.payhere.lk.</div>
       <?php endif; ?>
       <div class="form-actions">
         <a class="btn btn-outline" href="<?= e(BASE_URL) ?>/customer/book.php?step=1&vehicle=<?= e($catalogId) ?>&trip_type=<?= e($fields['trip_type']) ?>&pickup=<?= e($fields['pickup']) ?>&destination=<?= e($fields['destination']) ?>&date=<?= e($fields['date']) ?>&time=<?= e($fields['time']) ?>&passengers=<?= e($fields['passengers']) ?>&notes=<?= e($fields['notes']) ?>">Back</a>

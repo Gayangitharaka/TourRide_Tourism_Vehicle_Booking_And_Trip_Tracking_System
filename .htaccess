@@ -1,0 +1,4 @@
+# Keep secret files out of the browser. The site is served from public/.
+<Files ".env">
+  Require all denied
+</Files>

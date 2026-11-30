@@ -3,19 +3,46 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../models/Booking.php';
 
-function payhere_config(): array
+function payhere_env(string $key): string
 {
-    $path = __DIR__ . '/../config/payhere.local.php';
-    $local = is_file($path) ? require $path : [];
-    if (!is_array($local)) {
-        $local = [];
+    static $vars = null;
+    if ($vars === null) {
+        $vars = [];
+        $path = dirname(__DIR__, 2) . DIRECTORY_SEPARATOR . '.env';
+        if (is_file($path)) {
+            $lines = file($path, FILE_IGNORE_NEW_LINES) ?: [];
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if ($line === '' || str_starts_with($line, '#')) {
+                    continue;
+                }
+                $split = strpos($line, '=');
+                if ($split === false) {
+                    continue;
+                }
+                $name = trim(substr($line, 0, $split));
+                $value = trim(substr($line, $split + 1));
+                if (
+                    (str_starts_with($value, '"') && str_ends_with($value, '"'))
+                    || (str_starts_with($value, "'") && str_ends_with($value, "'"))
+                ) {
+                    $value = substr($value, 1, -1);
+                }
+                $vars[$name] = $value;
+            }
+        }
     }
 
+    return trim((string) ($vars[$key] ?? ''));
+}
+
+function payhere_config(): array
+{
     return [
-        'merchant_id' => trim((string) ($local['merchant_id'] ?? '')),
-        'merchant_secret' => trim((string) ($local['merchant_secret'] ?? '')),
-        'app_id' => trim((string) ($local['app_id'] ?? '')),
-        'app_secret' => trim((string) ($local['app_secret'] ?? '')),
+        'merchant_id' => payhere_env('PAYHERE_MERCHANT_ID'),
+        'merchant_secret' => payhere_env('PAYHERE_MERCHANT_SECRET'),
+        'app_id' => payhere_env('PAYHERE_APP_ID'),
+        'app_secret' => payhere_env('PAYHERE_APP_SECRET'),
     ];
 }
 
