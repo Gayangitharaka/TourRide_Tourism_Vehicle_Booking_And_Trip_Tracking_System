@@ -1,13 +1,12 @@
 <?php
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
+require_once __DIR__ . '/../../src/models/Booking.php';
 ui_guard(ROLE_TRANSPORT_OFFICER);
 
-$status = $_GET['status'] ?? 'All';
-$rows = sample_admin_bookings();
-if ($status !== 'All') {
-    $rows = array_values(array_filter($rows, fn(array $row): bool => $row['status'] === $status));
-}
+$bookings = new Booking();
+$status = (string) ($_GET['status'] ?? 'All');
+$rows = $bookings->all($status);
 
 ui_open([
     'title' => 'Bookings',
@@ -17,7 +16,7 @@ ui_open([
 ]);
 ?>
 <nav class="tabs">
-  <?php foreach (['All', 'Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'] as $filter): ?>
+  <?php foreach (['All', 'Pending', 'Approved', 'Assigned', 'In Progress', 'Completed', 'Rejected'] as $filter): ?>
     <a class="<?= $status === $filter ? 'is-active' : '' ?>" href="?status=<?= e($filter) ?>"><?= e($filter) ?></a>
   <?php endforeach; ?>
 </nav>
@@ -28,17 +27,16 @@ ui_open([
       <?php if (!$rows): ?><tr><td colspan="7">No bookings with this status.</td></tr><?php endif; ?>
       <?php foreach ($rows as $row): ?>
         <tr>
-          <td><?= e($row['id']) ?></td>
-          <td><?= e($row['customer']) ?></td>
-          <td><?= e($row['date']) ?></td>
-          <td><?= e($row['type']) ?></td>
-          <td><?= e($row['route']) ?></td>
-          <td><?= ui_status($row['status']) ?></td>
-          <td><a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= e($row['id']) ?>">View</a></td>
+          <td><?= e(Booking::reference((int) $row['booking_id'])) ?></td>
+          <td><?= e($row['customer_name']) ?></td>
+          <td><?= e(date('d M Y', strtotime((string) $row['booking_date']))) ?></td>
+          <td><?= e($row['trip_type']) ?></td>
+          <td><?= e($row['pickup_location'] . ' → ' . $row['destination']) ?></td>
+          <td><?= ui_status(Booking::label($row['status'])) ?></td>
+          <td><a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= (int) $row['booking_id'] ?>">View</a></td>
         </tr>
       <?php endforeach; ?>
     </tbody>
   </table>
-  <div class="table-foot"><?= ui_pager() ?></div>
 </div>
 <?php ui_close(); ?>

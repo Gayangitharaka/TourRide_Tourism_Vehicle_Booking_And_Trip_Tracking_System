@@ -1,15 +1,24 @@
 <?php
-/** Driver My Trips screen from the Figma frame. */
-$tab = $_GET['tab'] ?? 'all';
-$trips = sample_driver_trips();
-if ($tab !== 'all') {
-    $trips = array_values(array_filter($trips, fn(array $trip): bool => $trip['tab'] === $tab));
-}
+require_once __DIR__ . '/../models/Booking.php';
+
+$bookings = new Booking();
+$driver = $bookings->driverForUser((int) getUserId());
+$tab = (string) ($_GET['tab'] ?? 'all');
+$trips = $driver ? $bookings->tripsForDriver((int) $driver['driver_id'], $tab) : [];
+$selectedId = (int) ($_GET['trip'] ?? 0);
 $current = null;
-foreach (sample_driver_trips() as $trip) {
-    if ($trip['status'] === 'In Progress') {
+foreach ($trips as $trip) {
+    if ($selectedId > 0 && (int) $trip['trip_id'] === $selectedId) {
         $current = $trip;
         break;
+    }
+}
+if ($current === null) {
+    foreach ($trips as $trip) {
+        if (in_array($trip['trip_status'], ['IN_PROGRESS', 'ASSIGNED'], true)) {
+            $current = $trip;
+            break;
+        }
     }
 }
 $tabs = [
@@ -19,7 +28,7 @@ $tabs = [
     'completed' => 'Completed',
 ];
 ?>
-<p class="page-lead">Trip overview · Current and upcoming trips</p>
+<p class="page-lead">Trips assigned to you by the transport officer.</p>
 <nav class="tabs" aria-label="Trip status">
   <?php foreach ($tabs as $key => $label): ?>
     <a class="<?= $tab === $key ? 'is-active' : '' ?>" href="?tab=<?= e($key) ?>"><?= e($label) ?></a>
@@ -37,11 +46,11 @@ $tabs = [
         <?php endif; ?>
         <?php foreach ($trips as $trip): ?>
           <tr>
-            <td><?= e($trip['id']) ?></td>
-            <td><?= e($trip['date']) ?><br><?= e($trip['time']) ?></td>
-            <td><?= e($trip['route']) ?></td>
-            <td><?= ui_status($trip['status']) ?></td>
-            <td><a href="<?= e(BASE_URL) ?>/driver/location.php?trip=<?= e($trip['id']) ?>">View</a></td>
+            <td><?= e(Booking::reference((int) $trip['booking_id'])) ?></td>
+            <td><?= e(date('d M Y', strtotime((string) $trip['booking_date']))) ?><br><?= e(date('h:i A', strtotime((string) $trip['booking_time']))) ?></td>
+            <td><?= e($trip['pickup_location'] . ' → ' . $trip['destination']) ?></td>
+            <td><?= ui_status(Booking::tripLabel($trip['trip_status'])) ?></td>
+            <td><a href="?tab=<?= e($tab) ?>&trip=<?= (int) $trip['trip_id'] ?>">View</a></td>
           </tr>
         <?php endforeach; ?>
       </tbody>
@@ -49,15 +58,14 @@ $tabs = [
   </div>
   <?php if ($current): ?>
     <aside class="trip-panel">
-      <p class="trip-kicker">Current Trip</p>
-      <h2><?= e($current['id']) ?> <?= ui_status($current['status']) ?></h2>
-      <div class="detail-row"><span>Vehicle</span><strong><?= e($current['vehicle']) ?></strong></div>
-      <div class="detail-row"><span>Customer</span><strong><?= e($current['customer']) ?></strong></div>
-      <div class="detail-row"><span>Book Time</span><strong><?= e($current['date']) ?>, <?= e($current['time']) ?></strong></div>
-      <div class="detail-row"><span>Start Time</span><strong><?= e($current['start']) ?></strong></div>
-      <div class="detail-row"><span>Route</span><strong><?= e($current['route_line']) ?></strong></div>
-      <div class="detail-row"><span>Current Location</span><strong><?= e($current['location']) ?></strong></div>
-      <a class="btn btn-primary btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/driver/location.php?trip=<?= e($current['id']) ?>">Update Location</a>
+      <p class="trip-kicker"><?= $current['trip_status'] === 'IN_PROGRESS' ? 'Current Trip' : 'Assigned Trip' ?></p>
+      <h2><?= e(Booking::reference((int) $current['booking_id'])) ?> <?= ui_status(Booking::tripLabel($current['trip_status'])) ?></h2>
+      <div class="detail-row"><span>Vehicle</span><strong><?= e($current['vehicle_make'] . ' ' . $current['vehicle_model'] . ' · ' . $current['registration_number']) ?></strong></div>
+      <div class="detail-row"><span>Customer</span><strong><?= e($current['customer_name']) ?></strong></div>
+      <div class="detail-row"><span>Phone</span><strong><?= e($current['customer_phone'] ?: '—') ?></strong></div>
+      <div class="detail-row"><span>Booked</span><strong><?= e(date('d M Y', strtotime((string) $current['booking_date']))) ?>, <?= e(date('h:i A', strtotime((string) $current['booking_time']))) ?></strong></div>
+      <div class="detail-row"><span>Passengers</span><strong><?= (int) $current['passenger_count'] ?></strong></div>
+      <div class="detail-row"><span>Route</span><strong><?= e($current['pickup_location'] . ' → ' . $current['destination']) ?></strong></div>
     </aside>
   <?php endif; ?>
 </div>

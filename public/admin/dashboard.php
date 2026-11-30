@@ -2,9 +2,15 @@
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
 require_once __DIR__ . '/../../src/models/Vehicle.php';
+require_once __DIR__ . '/../../src/models/Booking.php';
 ui_guard(ROLE_TRANSPORT_OFFICER);
 
 $availableVehicles = (new Vehicle())->countStatus('AVAILABLE');
+$bookingModel = new Booking();
+$pendingBookings = $bookingModel->countStatus('PENDING');
+$todayTrips = $bookingModel->countTripsOn(date('Y-m-d'));
+$activeTrips = $bookingModel->countActiveTrips();
+$recentBookings = $bookingModel->all(null, 6);
 
 ui_open([
     'title' => 'Dashboard',
@@ -16,15 +22,15 @@ ui_open([
 <div class="stat-grid">
   <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/bookings.php?status=Pending">
     <div class="stat-icon stat-icon-orange"><?= ui_icon('list') ?></div>
-    <div><div class="stat-value">8</div><div class="stat-label">Pending Bookings</div></div>
+    <div><div class="stat-value"><?= (int) $pendingBookings ?></div><div class="stat-label">Pending Bookings</div></div>
   </a>
   <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/trips.php">
     <div class="stat-icon stat-icon-blue"><?= ui_icon('calendar') ?></div>
-    <div><div class="stat-value">12</div><div class="stat-label">Today's Trips</div></div>
+    <div><div class="stat-value"><?= (int) $todayTrips ?></div><div class="stat-label">Today's Trips</div></div>
   </a>
   <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/trips.php">
     <div class="stat-icon stat-icon-green"><?= ui_icon('route') ?></div>
-    <div><div class="stat-value">4</div><div class="stat-label">Active Trips</div></div>
+    <div><div class="stat-value"><?= (int) $activeTrips ?></div><div class="stat-label">Active Trips</div></div>
   </a>
   <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/admin/vehicles.php?status=Available">
     <div class="stat-icon stat-icon-red"><?= ui_icon('car') ?></div>
@@ -40,13 +46,16 @@ ui_open([
     <table class="data-table">
       <thead><tr><th>ID</th><th>Customer</th><th>Trip Type</th><th>Status</th><th>Date</th></tr></thead>
       <tbody>
-        <?php foreach (sample_admin_bookings() as $row): ?>
+        <?php if (!$recentBookings): ?>
+          <tr><td colspan="5">No bookings yet.</td></tr>
+        <?php endif; ?>
+        <?php foreach ($recentBookings as $row): ?>
           <tr>
-            <td><a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= e($row['id']) ?>"><?= e($row['id']) ?></a></td>
-            <td><?= e($row['customer']) ?></td>
-            <td><?= e($row['type']) ?></td>
-            <td><?= ui_status($row['status']) ?></td>
-            <td><?= e($row['date']) ?></td>
+            <td><a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= (int) $row['booking_id'] ?>"><?= e(Booking::reference((int) $row['booking_id'])) ?></a></td>
+            <td><?= e($row['customer_name']) ?></td>
+            <td><?= e($row['trip_type']) ?></td>
+            <td><?= ui_status(Booking::label($row['status'])) ?></td>
+            <td><?= e(date('d M Y', strtotime((string) $row['booking_date']))) ?></td>
           </tr>
         <?php endforeach; ?>
       </tbody>

@@ -1,0 +1,511 @@
+<?php
+
+require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/samples.php';
+
+class Booking
+{
+    private PDO $db;
+
+    public const TRIP_TYPES = ['Airport Transfer', 'Day Tour', 'Multi-day Tour', 'City Tour'];
+
+    public const LABELS = [
+        'PENDING' => 'Pending',
+        'APPROVED' => 'Approved',
+        'ASSIGNED' => 'Assigned',
+        'IN_PROGRESS' => 'In Progress',
+        'COMPLETED' => 'Completed',
+        'REJECTED' => 'Rejected',
+        'CANCELLED' => 'Cancelled',
+    ];
+
+    public const TRIP_LABELS = [
+        'ASSIGNED' => 'Assigned',
+        'IN_PROGRESS' => 'In Progress',
+        'COMPLETED' => 'Completed',
+        'CANCELLED' => 'Cancelled',
+    ];
+
+    public function __construct()
+    {
+        $this->db = getDB();
+    }
+
+    public function customerIdForUser(int $userId): ?int
+    {
+        $stmt = $this->db->prepare('SELECT customer_id FROM customers WHERE user_id = :user_id LIMIT 1');
+        $stmt->execute([':user_id' => $userId]);
+        $id = $stmt->fetchColumn();
+
+        return $id === false ? null : (int) $id;
+    }
+
+    public function driverForUser(int $userId): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM drivers WHERE user_id = :user_id LIMIT 1');
+        $stmt->execute([':user_id' => $userId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public static function reference(int $id): string
+    {
+        return 'BK' . str_pad((string) $id, 3, '0', STR_PAD_LEFT);
+    }
+
+    public static function label(string $status): string
+    {
+        return self::LABELS[$status] ?? $status;
+    }
+
+    public static function tripLabel(string $status): string
+    {
+        return self::TRIP_LABELS[$status] ?? $status;
+    }
+
+    public static function statusCode(?string $label): ?string
+    {
+        if ($label === null || $label === '' || strcasecmp($label, 'All') === 0) {
+            return null;
+        }
+        foreach (self::LABELS as $code => $name) {
+            if ($label === $code || strcasecmp($label, $name) === 0) {
+                return $code;
+            }
+        }
+        if (strcasecmp($label, 'Confirmed') === 0) {
+            return 'ASSIGNED';
+        }
+
+        return null;
+    }
+
+    public static function quote(string $catalogId): int
+    {
+        return (int) sample_catalog_item($catalogId)['price'];
+    }
+
+    public function validate(array $input): array
+    {
+        $errors = [];
+        $pickup = trim((string) ($input['pickup'] ?? ''));
+        $destination = trim((string) ($input['destination'] ?? ''));
+        $date = trim((string) ($input['date'] ?? ''));
+        $time = trim((string) ($input['time'] ?? ''));
+        $passengers = trim((string) ($input['passengers'] ?? ''));
+        $type = trim((string) ($input['trip_type'] ?? ''));
+
+        if (!in_array($type, self::TRIP_TYPES, true)) {
+            $errors['trip_type'] = 'Choose a trip type.';
+        }
+        if (strlen($pickup) < 3) {
+            $errors['pickup'] = 'Enter the pickup location.';
+        }
+        if (strlen($destination) < 3) {
+            $errors['destination'] = 'Enter the destination.';
+        } elseif (strcasecmp($pickup, $destination) === 0) {
+            $errors['destination'] = 'The destination must be different from the pickup.';
+        }
+        if (!$this->validDate($date) || $date < date('Y-m-d')) {
+            $errors['date'] = 'Choose today or a future date.';
+        }
+        if (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $time)) {
+            $errors['time'] = 'Choose a pickup time.';
+        }
+        if (!preg_match('/^\d+$/', $passengers) || (int) $passengers < 1 || (int) $passengers > 60) {
+            $errors['passengers'] = 'Passenger count must be between 1 and 60.';
+        }
+
+        return $errors;
+    }
+
+    public function create(int $userId, array $input, int $amount): int
+    {
+        $customerId = $this->customerIdForUser($userId);
+        if ($customerId === null) {
+            throw new RuntimeException('Your customer profile is missing. Register again or contact the transport officer.');
+        }
+
+        $notes = trim(strip_tags((string) ($input['notes'] ?? '')));
+        $time = trim((string) $input['time']);
+        if (strlen($time) === 5) {
+            $time .= ':00';
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare(
+                'INSERT INTO bookings (
+                    customer_id, pickup_location, destination, booking_date, booking_time,
+                    passenger_count, trip_type, special_requests, total_amount, status
+                 ) VALUES (
+                    :customer_id, :pickup, :destination, :booking_date, :booking_time,
+                    :passengers, :trip_type, :notes, :amount, :status
+                 )'
+            );
+            $stmt->execute([
+                ':customer_id' => $customerId,
+                ':pickup' => trim((string) $input['pickup']),
+                ':destination' => trim((string) $input['destination']),
+                ':booking_date' => trim((string) $input['date']),
+                ':booking_time' => $time,
+                ':passengers' => (int) $input['passengers'],
+                ':trip_type' => trim((string) $input['trip_type']),
+                ':notes' => $notes === '' ? null : $notes,
+                ':amount' => $amount,
+                ':status' => 'PENDING',
+            ]);
+            $id = (int) $this->db->lastInsertId();
+
+            $pay = $this->db->prepare(
+                'INSERT INTO payments (booking_id, amount, payment_reference, payment_method, payment_status, payment_date)
+                 VALUES (:booking_id, :amount, :reference, :method, :status, NOW())'
+            );
+            $pay->execute([
+                ':booking_id' => $id,
+                ':amount' => $amount,
+                ':reference' => 'SANDBOX-' . $id,
+                ':method' => 'Sandbox card',
+                ':status' => 'SUCCESS',
+            ]);
+            $this->db->commit();
+
+            return $id;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function find(int $id): ?array
+    {
+        $stmt = $this->db->prepare($this->selectSql() . ' WHERE b.booking_id = :id LIMIT 1');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function forCustomer(int $userId, ?string $statusLabel = null): array
+    {
+        $sql = $this->selectSql() . ' WHERE c.user_id = :user_id';
+        $params = [':user_id' => $userId];
+        $code = self::statusCode($statusLabel);
+        if ($code !== null) {
+            $sql .= ' AND b.status = :status';
+            $params[':status'] = $code;
+        }
+        $sql .= ' ORDER BY b.booking_date DESC, b.booking_id DESC';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    public function all(?string $statusLabel = null, int $limit = 0): array
+    {
+        $sql = $this->selectSql();
+        $params = [];
+        $code = self::statusCode($statusLabel);
+        if ($code !== null) {
+            $sql .= ' WHERE b.status = :status';
+            $params[':status'] = $code;
+        }
+        $sql .= ' ORDER BY b.created_at DESC, b.booking_id DESC';
+        if ($limit > 0) {
+            $sql .= ' LIMIT ' . (int) $limit;
+        }
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    public function countStatus(string $status): int
+    {
+        $stmt = $this->db->prepare('SELECT COUNT(*) FROM bookings WHERE status = :status');
+        $stmt->execute([':status' => $status]);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function countTripsOn(string $date): int
+    {
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*) FROM trips t
+             INNER JOIN bookings b ON b.booking_id = t.booking_id
+             WHERE b.booking_date = :date AND t.trip_status <> :cancelled'
+        );
+        $stmt->execute([':date' => $date, ':cancelled' => 'CANCELLED']);
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function countActiveTrips(): int
+    {
+        $stmt = $this->db->query("SELECT COUNT(*) FROM trips WHERE trip_status = 'IN_PROGRESS'");
+
+        return (int) $stmt->fetchColumn();
+    }
+
+    public function reject(int $id): ?string
+    {
+        $booking = $this->find($id);
+        if ($booking === null) {
+            return 'That booking could not be found.';
+        }
+        if (!in_array($booking['status'], ['PENDING', 'APPROVED'], true) || !empty($booking['trip_id'])) {
+            return 'Only a booking that is still waiting for assignment can be rejected.';
+        }
+        $stmt = $this->db->prepare("UPDATE bookings SET status = 'REJECTED' WHERE booking_id = :id");
+        $stmt->execute([':id' => $id]);
+
+        return null;
+    }
+
+    public function availableVehicles(string $date, int $passengers): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT vehicle_id, registration_number, make, model, vehicle_type, capacity, status
+             FROM vehicles
+             WHERE status = \'AVAILABLE\'
+               AND capacity >= :passengers
+               AND vehicle_id NOT IN (
+                    SELECT t.vehicle_id
+                    FROM trips t
+                    INNER JOIN bookings b ON b.booking_id = t.booking_id
+                    WHERE b.booking_date = :trip_date
+                      AND t.trip_status IN (\'ASSIGNED\', \'IN_PROGRESS\')
+               )
+             ORDER BY capacity ASC, registration_number ASC'
+        );
+        $stmt->execute([':passengers' => $passengers, ':trip_date' => $date]);
+
+        return $stmt->fetchAll();
+    }
+
+    public function availableDrivers(string $date): array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT d.driver_id, d.license_number, d.license_expiry_date, u.full_name, u.phone
+             FROM drivers d
+             INNER JOIN users u ON u.user_id = d.user_id
+             WHERE u.account_status = \'ACTIVE\'
+               AND d.availability_status = \'AVAILABLE\'
+               AND d.license_expiry_date >= :trip_date
+               AND d.driver_id NOT IN (
+                    SELECT t.driver_id
+                    FROM trips t
+                    INNER JOIN bookings b ON b.booking_id = t.booking_id
+                    WHERE b.booking_date = :same_date
+                      AND t.trip_status IN (\'ASSIGNED\', \'IN_PROGRESS\')
+               )
+             ORDER BY u.full_name ASC'
+        );
+        $stmt->execute([':trip_date' => $date, ':same_date' => $date]);
+
+        return $stmt->fetchAll();
+    }
+
+    public function assign(int $bookingId, int $vehicleId, int $driverId): ?string
+    {
+        $this->db->beginTransaction();
+        try {
+            $booking = $this->lockBooking($bookingId);
+            if ($booking === null) {
+                $this->db->rollBack();
+                return 'That booking could not be found.';
+            }
+            if (!in_array($booking['status'], ['PENDING', 'APPROVED'], true)) {
+                $this->db->rollBack();
+                return 'This booking is no longer waiting for a vehicle and driver.';
+            }
+
+            $vehicle = $this->lockVehicle($vehicleId);
+            $driver = $this->lockDriver($driverId);
+            $date = (string) $booking['booking_date'];
+            $passengers = (int) $booking['passenger_count'];
+
+            if ($vehicle === null || $vehicle['status'] !== 'AVAILABLE') {
+                $this->db->rollBack();
+                return 'That vehicle is not available.';
+            }
+            if ((int) $vehicle['capacity'] < $passengers) {
+                $this->db->rollBack();
+                return 'That vehicle does not have enough seats for this booking.';
+            }
+            if ($this->vehicleBusy($vehicleId, $date)) {
+                $this->db->rollBack();
+                return 'That vehicle is already assigned on this date.';
+            }
+            if ($driver === null || ($driver['account_status'] ?? '') !== 'ACTIVE' || $driver['availability_status'] !== 'AVAILABLE') {
+                $this->db->rollBack();
+                return 'That driver is not available.';
+            }
+            if ((string) $driver['license_expiry_date'] < $date) {
+                $this->db->rollBack();
+                return 'That driver\'s licence is expired on the trip date.';
+            }
+            if ($this->driverBusy($driverId, $date)) {
+                $this->db->rollBack();
+                return 'That driver is already assigned on this date.';
+            }
+
+            $trip = $this->db->prepare(
+                'INSERT INTO trips (booking_id, vehicle_id, driver_id, trip_status)
+                 VALUES (:booking_id, :vehicle_id, :driver_id, \'ASSIGNED\')'
+            );
+            $trip->execute([
+                ':booking_id' => $bookingId,
+                ':vehicle_id' => $vehicleId,
+                ':driver_id' => $driverId,
+            ]);
+            $update = $this->db->prepare("UPDATE bookings SET status = 'ASSIGNED' WHERE booking_id = :id");
+            $update->execute([':id' => $bookingId]);
+            $this->db->commit();
+
+            return null;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($e instanceof PDOException && $e->getCode() === '23000') {
+                return 'This booking already has a vehicle and driver.';
+            }
+            throw $e;
+        }
+    }
+
+    public function tripsForDriver(int $driverId, string $tab = 'all'): array
+    {
+        $sql = $this->tripSql() . ' WHERE t.driver_id = :driver_id';
+        $params = [':driver_id' => $driverId];
+        $status = match ($tab) {
+            'upcoming' => 'ASSIGNED',
+            'in-progress' => 'IN_PROGRESS',
+            'completed' => 'COMPLETED',
+            default => null,
+        };
+        if ($status !== null) {
+            $sql .= ' AND t.trip_status = :status';
+            $params[':status'] = $status;
+        }
+        $sql .= ' ORDER BY b.booking_date ASC, b.booking_time ASC';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    public function allTrips(): array
+    {
+        $stmt = $this->db->query($this->tripSql() . ' ORDER BY b.booking_date DESC, b.booking_time DESC');
+
+        return $stmt->fetchAll();
+    }
+
+    private function selectSql(): string
+    {
+        return 'SELECT b.*, u.full_name AS customer_name, u.phone AS customer_phone, u.email AS customer_email,
+                    t.trip_id, t.trip_status, t.vehicle_id, t.driver_id,
+                    v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model, v.vehicle_type,
+                    du.full_name AS driver_name, du.phone AS driver_phone,
+                    p.payment_status, p.payment_reference
+             FROM bookings b
+             INNER JOIN customers c ON c.customer_id = b.customer_id
+             INNER JOIN users u ON u.user_id = c.user_id
+             LEFT JOIN trips t ON t.booking_id = b.booking_id
+             LEFT JOIN vehicles v ON v.vehicle_id = t.vehicle_id
+             LEFT JOIN drivers d ON d.driver_id = t.driver_id
+             LEFT JOIN users du ON du.user_id = d.user_id
+             LEFT JOIN payments p ON p.booking_id = b.booking_id';
+    }
+
+    private function tripSql(): string
+    {
+        return 'SELECT t.*, b.booking_id, b.pickup_location, b.destination, b.booking_date, b.booking_time,
+                    b.passenger_count, b.trip_type, b.status AS booking_status,
+                    u.full_name AS customer_name, u.phone AS customer_phone,
+                    v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model,
+                    du.full_name AS driver_name
+             FROM trips t
+             INNER JOIN bookings b ON b.booking_id = t.booking_id
+             INNER JOIN customers c ON c.customer_id = b.customer_id
+             INNER JOIN users u ON u.user_id = c.user_id
+             INNER JOIN vehicles v ON v.vehicle_id = t.vehicle_id
+             INNER JOIN drivers d ON d.driver_id = t.driver_id
+             INNER JOIN users du ON du.user_id = d.user_id';
+    }
+
+    private function lockBooking(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM bookings WHERE booking_id = :id LIMIT 1 FOR UPDATE');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    private function lockVehicle(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM vehicles WHERE vehicle_id = :id LIMIT 1 FOR UPDATE');
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    private function lockDriver(int $id): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT d.*, u.account_status
+             FROM drivers d
+             INNER JOIN users u ON u.user_id = d.user_id
+             WHERE d.driver_id = :id
+             LIMIT 1
+             FOR UPDATE'
+        );
+        $stmt->execute([':id' => $id]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    private function vehicleBusy(int $vehicleId, string $date): bool
+    {
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*) FROM trips t
+             INNER JOIN bookings b ON b.booking_id = t.booking_id
+             WHERE t.vehicle_id = :vehicle_id
+               AND b.booking_date = :trip_date
+               AND t.trip_status IN (\'ASSIGNED\', \'IN_PROGRESS\')'
+        );
+        $stmt->execute([':vehicle_id' => $vehicleId, ':trip_date' => $date]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    private function driverBusy(int $driverId, string $date): bool
+    {
+        $stmt = $this->db->prepare(
+            'SELECT COUNT(*) FROM trips t
+             INNER JOIN bookings b ON b.booking_id = t.booking_id
+             WHERE t.driver_id = :driver_id
+               AND b.booking_date = :trip_date
+               AND t.trip_status IN (\'ASSIGNED\', \'IN_PROGRESS\')'
+        );
+        $stmt->execute([':driver_id' => $driverId, ':trip_date' => $date]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    private function validDate(string $value): bool
+    {
+        $date = DateTime::createFromFormat('Y-m-d', $value);
+
+        return $date !== false && $date->format('Y-m-d') === $value;
+    }
+}

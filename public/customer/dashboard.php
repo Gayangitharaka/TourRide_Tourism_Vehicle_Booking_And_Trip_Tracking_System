@@ -1,16 +1,21 @@
 <?php
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
+require_once __DIR__ . '/../../src/models/Booking.php';
 ui_guard(ROLE_CUSTOMER);
 
-$bookings = sample_customer_bookings();
-$counts = ['Completed' => 0, 'In Progress' => 0, 'Pending' => 0];
+$bookingModel = new Booking();
+$bookings = $bookingModel->forCustomer((int) getUserId());
+$counts = ['COMPLETED' => 0, 'IN_PROGRESS' => 0, 'PENDING' => 0];
+$live = null;
 foreach ($bookings as $booking) {
     if (isset($counts[$booking['status']])) {
         $counts[$booking['status']]++;
     }
+    if ($live === null && $booking['status'] === 'IN_PROGRESS') {
+        $live = $booking;
+    }
 }
-$live = sample_customer_booking('BK003');
 
 ui_open([
     'title' => 'Dashboard',
@@ -26,15 +31,15 @@ ui_open([
   </a>
   <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/customer/tracking.php">
     <div class="stat-icon stat-icon-orange"><?= ui_icon('pin') ?></div>
-    <div><div class="stat-value"><?= (int) $counts['In Progress'] ?></div><div class="stat-label">In Progress</div></div>
+    <div><div class="stat-value"><?= (int) $counts['IN_PROGRESS'] ?></div><div class="stat-label">In Progress</div></div>
   </a>
   <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/customer/bookings.php?status=Completed">
     <div class="stat-icon stat-icon-green"><?= ui_icon('calendar') ?></div>
-    <div><div class="stat-value"><?= (int) $counts['Completed'] ?></div><div class="stat-label">Completed</div></div>
+    <div><div class="stat-value"><?= (int) $counts['COMPLETED'] ?></div><div class="stat-label">Completed</div></div>
   </a>
   <a class="stat-card stat-link" href="<?= e(BASE_URL) ?>/customer/bookings.php?status=Pending">
     <div class="stat-icon stat-icon-red"><?= ui_icon('bell') ?></div>
-    <div><div class="stat-value"><?= (int) $counts['Pending'] ?></div><div class="stat-label">Pending</div></div>
+    <div><div class="stat-value"><?= (int) $counts['PENDING'] ?></div><div class="stat-label">Pending</div></div>
   </a>
 </div>
 <div class="two-col">
@@ -42,13 +47,16 @@ ui_open([
     <table class="data-table">
       <thead><tr><th>ID</th><th>Date</th><th>Trip</th><th>Status</th><th></th></tr></thead>
       <tbody>
+        <?php if (!$bookings): ?>
+          <tr><td colspan="5">No bookings yet.</td></tr>
+        <?php endif; ?>
         <?php foreach ($bookings as $booking): ?>
           <tr>
-            <td><?= e($booking['id']) ?></td>
-            <td><?= e($booking['date']) ?></td>
-            <td><?= e($booking['route']) ?></td>
-            <td><?= ui_status($booking['status']) ?></td>
-            <td><a href="<?= e(BASE_URL) ?>/customer/booking.php?id=<?= e($booking['id']) ?>">View</a></td>
+            <td><?= e(Booking::reference((int) $booking['booking_id'])) ?></td>
+            <td><?= e(date('d M Y', strtotime((string) $booking['booking_date']))) ?></td>
+            <td><?= e($booking['pickup_location'] . ' → ' . $booking['destination']) ?></td>
+            <td><?= ui_status(Booking::label($booking['status'])) ?></td>
+            <td><a href="<?= e(BASE_URL) ?>/customer/booking.php?id=<?= (int) $booking['booking_id'] ?>">View</a></td>
           </tr>
         <?php endforeach; ?>
       </tbody>
@@ -57,12 +65,19 @@ ui_open([
   <?php if ($live): ?>
     <aside class="trip-panel">
       <p class="trip-kicker">Live trip</p>
-      <h2><?= e($live['id']) ?></h2>
-      <div class="detail-row"><span>Vehicle</span><strong><?= e($live['vehicle']) ?></strong></div>
-      <div class="detail-row"><span>Driver</span><strong><?= e($live['driver']) ?></strong></div>
-      <div class="detail-row"><span>Route</span><strong><?= e($live['route']) ?></strong></div>
-      <a class="btn btn-primary btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/customer/tracking.php?ref=<?= e($live['id']) ?>">Live Tracking</a>
+      <h2><?= e(Booking::reference((int) $live['booking_id'])) ?></h2>
+      <div class="detail-row"><span>Vehicle</span><strong><?= e(trim(($live['vehicle_make'] ?? '') . ' ' . ($live['vehicle_model'] ?? '')) ?: 'Not assigned') ?></strong></div>
+      <div class="detail-row"><span>Driver</span><strong><?= e($live['driver_name'] ?: 'Not assigned') ?></strong></div>
+      <div class="detail-row"><span>Route</span><strong><?= e($live['pickup_location'] . ' → ' . $live['destination']) ?></strong></div>
+      <a class="btn btn-primary btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/customer/tracking.php?ref=<?= e(Booking::reference((int) $live['booking_id'])) ?>">Live Tracking</a>
       <a class="btn btn-outline btn-full" style="margin-top:0.6rem;" href="<?= e(BASE_URL) ?>/customer/book.php">Book a Ride</a>
+    </aside>
+  <?php else: ?>
+    <aside class="trip-panel">
+      <p class="trip-kicker">Next ride</p>
+      <h2>Book a vehicle</h2>
+      <p class="page-lead">Send a request with the pickup, destination, date, and passenger count. A transport officer assigns the vehicle and driver.</p>
+      <a class="btn btn-primary btn-full" href="<?= e(BASE_URL) ?>/customer/book.php">Book a Ride</a>
     </aside>
   <?php endif; ?>
 </div>

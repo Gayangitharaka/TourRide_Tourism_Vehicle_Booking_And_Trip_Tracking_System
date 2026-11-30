@@ -1,7 +1,10 @@
 <?php
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
+require_once __DIR__ . '/../../src/models/Booking.php';
 ui_guard(ROLE_TRANSPORT_OFFICER);
+
+$trips = (new Booking())->allTrips();
 
 ui_open([
     'title' => 'Trips',
@@ -10,27 +13,23 @@ ui_open([
     'breadcrumb' => 'Transport Officer › Trips',
 ]);
 ?>
-<p class="page-lead">Today's trips and the ones already on the road.</p>
+<p class="page-lead">Trips created when a vehicle and driver are assigned to a booking.</p>
 <div class="table-card">
   <table class="data-table">
-    <thead><tr><th>ID</th><th>Customer</th><th>Route</th><th>Driver</th><th>Vehicle</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Booking</th><th>Customer</th><th>Route</th><th>Driver</th><th>Vehicle</th><th>Status</th><th></th></tr></thead>
     <tbody>
-      <?php
-      $trips = [
-          ['BK004', 'David Smith', 'Kandy → Airport', 'Sampath Wijesinghe', 'Toyota Corolla', 'In Progress'],
-          ['BK002', 'Nimal Perera', 'Kandy → Ella', 'Kasun Perera', 'Toyota Hiace', 'Confirmed'],
-          ['BK003', 'Sarah Brown', 'Colombo → Galle', 'Nimal Silva', 'Hyundai Staria', 'Confirmed'],
-          ['BK001', 'John Silva', 'Airport → Kandy', 'Unassigned', 'Toyota Corolla', 'Pending'],
-      ];
-      foreach ($trips as [$id, $customer, $route, $driver, $vehicle, $status]): ?>
+      <?php if (!$trips): ?>
+        <tr><td colspan="7">No trips yet. Assign a vehicle and driver from a pending booking.</td></tr>
+      <?php endif; ?>
+      <?php foreach ($trips as $trip): ?>
         <tr>
-          <td><?= e($id) ?></td>
-          <td><?= e($customer) ?></td>
-          <td><?= e($route) ?></td>
-          <td><?= e($driver) ?></td>
-          <td><?= e($vehicle) ?></td>
-          <td><?= ui_status($status) ?></td>
-          <td><a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= e($id) ?>">View</a></td>
+          <td><?= e(Booking::reference((int) $trip['booking_id'])) ?></td>
+          <td><?= e($trip['customer_name']) ?></td>
+          <td><?= e($trip['pickup_location'] . ' → ' . $trip['destination']) ?></td>
+          <td><?= e($trip['driver_name']) ?></td>
+          <td><?= e($trip['vehicle_make'] . ' ' . $trip['vehicle_model']) ?></td>
+          <td><?= ui_status(Booking::tripLabel($trip['trip_status'])) ?></td>
+          <td><a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= (int) $trip['booking_id'] ?>">View</a></td>
         </tr>
       <?php endforeach; ?>
     </tbody>

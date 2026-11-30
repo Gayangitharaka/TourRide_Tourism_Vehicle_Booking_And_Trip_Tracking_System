@@ -323,7 +323,10 @@
 .status-available,
 .status-ok,
 .status-active { background: #E7F7EE; color: #1E8C4E; }
-.status-cancelled { background: #FDECEA; color: #C0392B; }
+.status-cancelled,
+.status-rejected { background: #FDECEA; color: #C0392B; }
+.status-assigned,
+.status-approved { background: #E7F1FB; color: #182840; }
 .status-maintenance,
 .status-due-soon { background: #FFF4E8; color: #D35400; }
 

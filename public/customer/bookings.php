@@ -1,14 +1,13 @@
 <?php
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
+require_once __DIR__ . '/../../src/models/Booking.php';
 ui_guard(ROLE_CUSTOMER);
 
-$status = $_GET['status'] ?? 'All';
-$rows = sample_customer_bookings();
-if ($status !== 'All') {
-    $rows = array_values(array_filter($rows, fn(array $row): bool => $row['status'] === $status));
-}
-$filters = ['All', 'Pending', 'Confirmed', 'In Progress', 'Completed', 'Cancelled'];
+$bookings = new Booking();
+$status = (string) ($_GET['status'] ?? 'All');
+$rows = $bookings->forCustomer((int) getUserId(), $status);
+$filters = ['All', 'Pending', 'Assigned', 'In Progress', 'Completed', 'Rejected'];
 
 ui_open([
     'title' => 'My Bookings',
@@ -33,12 +32,12 @@ ui_open([
       <?php endif; ?>
       <?php foreach ($rows as $row): ?>
         <tr>
-          <td><?= e($row['id']) ?></td>
-          <td><?= e($row['date']) ?></td>
-          <td><?= e($row['type']) ?></td>
-          <td><?= e($row['route']) ?></td>
-          <td><?= ui_status($row['status']) ?></td>
-          <td><a href="<?= e(BASE_URL) ?>/customer/booking.php?id=<?= e($row['id']) ?>">View</a></td>
+          <td><?= e(Booking::reference((int) $row['booking_id'])) ?></td>
+          <td><?= e(date('d M Y', strtotime((string) $row['booking_date']))) ?></td>
+          <td><?= e($row['trip_type']) ?></td>
+          <td><?= e($row['pickup_location'] . ' → ' . $row['destination']) ?></td>
+          <td><?= ui_status(Booking::label($row['status'])) ?></td>
+          <td><a href="<?= e(BASE_URL) ?>/customer/booking.php?id=<?= (int) $row['booking_id'] ?>">View</a></td>
         </tr>
       <?php endforeach; ?>
     </tbody>
