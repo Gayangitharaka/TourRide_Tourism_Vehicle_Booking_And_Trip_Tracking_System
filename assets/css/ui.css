@@ -391,6 +391,7 @@
 .form-card h2,
 .summary-card h2,
 .trip-panel h2,
+.trip-dialog h2,
 .panel h2 {
   color: var(--primary);
   font-size: 1.15rem;
@@ -416,7 +417,12 @@
 }
 
 .summary-row span,
-.detail-row span { color: var(--text-muted); }
+.detail-row span { color: var(--text-muted); flex: none; }
+.detail-row strong {
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
 .detail-row a { color: var(--accent); font-weight: 700; text-decoration: none; }
 .detail-row a:hover { text-decoration: underline; }
 
@@ -514,9 +520,69 @@ input[type="file"]::file-selector-button:hover {
 
 .trip-layout {
   display: grid;
-  grid-template-columns: 1.3fr 0.7fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
+}
+
+.trip-layout .data-table {
+  min-width: 0;
+}
+
+.trip-layout > * {
+  min-width: 0;
+}
+
+.trip-dialog {
+  width: min(520px, calc(100vw - 2rem));
+  max-height: min(720px, calc(100vh - 2rem));
+  margin: auto;
+  padding: 1.35rem 1.4rem 1.5rem;
+  border: none;
+  border-radius: 16px;
+  background: #fff;
+  color: inherit;
+  box-shadow: 0 24px 60px rgba(24, 40, 64, 0.28);
+}
+
+.trip-dialog::backdrop {
+  background: rgba(24, 40, 64, 0.55);
+}
+
+.trip-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.trip-dialog-head h2 {
+  margin: 0.15rem 0 0;
+}
+
+.trip-dialog-close {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  color: var(--primary);
+  font-size: 1.35rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.trip-dialog-close:hover {
+  border-color: var(--primary);
+  background: #F4F7FB;
+  text-decoration: none;
+}
+
+.data-table tr.is-selected td {
+  background: #F3F8FF;
 }
 
 .trip-kicker {

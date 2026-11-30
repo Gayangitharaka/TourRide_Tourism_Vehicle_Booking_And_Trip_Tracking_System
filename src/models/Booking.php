@@ -379,6 +379,136 @@ class Booking
         }
     }
 
+    public function startTrip(int $driverId, int $tripId, string $reading): ?string
+    {
+        $odometer = $this->reading($reading);
+        if ($odometer === null) {
+            return 'Enter the starting odometer in kilometres.';
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $trip = $this->lockTrip($tripId, $driverId);
+            if ($trip === null) {
+                $this->db->rollBack();
+                return 'That trip could not be found.';
+            }
+            if ($trip['trip_status'] !== 'ASSIGNED') {
+                $this->db->rollBack();
+                return 'Only an assigned trip can be started.';
+            }
+            if ($this->driverHasActiveTrip($driverId, $tripId)) {
+                $this->db->rollBack();
+                return 'Finish the trip that is already in progress first.';
+            }
+            if ($this->recordHasActiveTrip('vehicle_id', (int) $trip['vehicle_id'], $tripId)) {
+                $this->db->rollBack();
+                return 'This vehicle is already on another trip.';
+            }
+
+            $vehicle = $this->lockVehicle((int) $trip['vehicle_id']);
+            if ($vehicle === null || in_array($vehicle['status'], ['MAINTENANCE', 'INACTIVE'], true)) {
+                $this->db->rollBack();
+                return 'This vehicle cannot start a trip while it is inactive or in maintenance.';
+            }
+            if ($odometer < (float) $vehicle['current_odometer']) {
+                $this->db->rollBack();
+                return 'The starting reading cannot be lower than the vehicle mileage of ' . $this->formatKm((float) $vehicle['current_odometer']) . ' km.';
+            }
+
+            $this->db->prepare(
+                'UPDATE trips
+                 SET trip_status = \'IN_PROGRESS\', start_time = NOW(), start_odometer = :odometer
+                 WHERE trip_id = :id'
+            )->execute([':odometer' => $odometer, ':id' => $tripId]);
+            $this->db->prepare("UPDATE bookings SET status = 'IN_PROGRESS' WHERE booking_id = :id")
+                ->execute([':id' => $trip['booking_id']]);
+            $this->db->prepare("UPDATE vehicles SET status = 'ASSIGNED' WHERE vehicle_id = :id")
+                ->execute([':id' => $trip['vehicle_id']]);
+            $this->db->prepare("UPDATE drivers SET availability_status = 'ASSIGNED' WHERE driver_id = :id")
+                ->execute([':id' => $driverId]);
+            $this->db->commit();
+
+            return null;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function completeTrip(int $driverId, int $tripId, string $reading, string $remarks): ?string
+    {
+        $odometer = $this->reading($reading);
+        if ($odometer === null) {
+            return 'Enter the ending odometer in kilometres.';
+        }
+        $remarks = trim(strip_tags($remarks));
+        if (strlen($remarks) > 1000) {
+            return 'Remarks must be 1000 characters or fewer.';
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $trip = $this->lockTrip($tripId, $driverId);
+            if ($trip === null) {
+                $this->db->rollBack();
+                return 'That trip could not be found.';
+            }
+            if ($trip['trip_status'] !== 'IN_PROGRESS' || $trip['start_odometer'] === null) {
+                $this->db->rollBack();
+                return 'Record a starting odometer before completing the trip.';
+            }
+            $start = (float) $trip['start_odometer'];
+            if ($odometer < $start) {
+                $this->db->rollBack();
+                return 'The ending reading cannot be lower than the starting reading of ' . $this->formatKm($start) . ' km.';
+            }
+
+            $vehicle = $this->lockVehicle((int) $trip['vehicle_id']);
+            if ($vehicle !== null && $odometer < (float) $vehicle['current_odometer']) {
+                $this->db->rollBack();
+                return 'The ending reading cannot be lower than the vehicle mileage.';
+            }
+
+            $this->db->prepare(
+                'UPDATE trips
+                 SET trip_status = \'COMPLETED\', end_time = NOW(), end_odometer = :odometer,
+                     distance = :distance, remarks = :remarks
+                 WHERE trip_id = :id'
+            )->execute([
+                ':odometer' => $odometer,
+                ':distance' => $odometer - $start,
+                ':remarks' => $remarks === '' ? null : $remarks,
+                ':id' => $tripId,
+            ]);
+            $this->db->prepare("UPDATE bookings SET status = 'COMPLETED' WHERE booking_id = :id")
+                ->execute([':id' => $trip['booking_id']]);
+            if ($vehicle !== null) {
+                $this->db->prepare(
+                    'UPDATE vehicles
+                     SET current_odometer = :odometer,
+                         status = CASE WHEN status = \'ASSIGNED\' THEN \'AVAILABLE\' ELSE status END
+                     WHERE vehicle_id = :id'
+                )->execute([':odometer' => $odometer, ':id' => $trip['vehicle_id']]);
+            }
+            $this->db->prepare(
+                'UPDATE drivers
+                 SET availability_status = \'AVAILABLE\'
+                 WHERE driver_id = :id AND availability_status = \'ASSIGNED\''
+            )->execute([':id' => $driverId]);
+            $this->db->commit();
+
+            return null;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function tripsForDriver(int $driverId, string $tab = 'all'): array
     {
         $sql = $this->tripSql() . ' WHERE t.driver_id = :driver_id';
@@ -429,7 +559,7 @@ class Booking
         return 'SELECT t.*, b.booking_id, b.pickup_location, b.destination, b.booking_date, b.booking_time,
                     b.passenger_count, b.trip_type, b.status AS booking_status,
                     u.full_name AS customer_name, u.phone AS customer_phone,
-                    v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model,
+                    v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model, v.current_odometer,
                     du.full_name AS driver_name
              FROM trips t
              INNER JOIN bookings b ON b.booking_id = t.booking_id
@@ -438,6 +568,51 @@ class Booking
              INNER JOIN vehicles v ON v.vehicle_id = t.vehicle_id
              INNER JOIN drivers d ON d.driver_id = t.driver_id
              INNER JOIN users du ON du.user_id = d.user_id';
+    }
+
+    private function lockTrip(int $tripId, int $driverId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT * FROM trips WHERE trip_id = :id AND driver_id = :driver_id LIMIT 1 FOR UPDATE'
+        );
+        $stmt->execute([':id' => $tripId, ':driver_id' => $driverId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    private function driverHasActiveTrip(int $driverId, int $exceptTripId): bool
+    {
+        return $this->recordHasActiveTrip('driver_id', $driverId, $exceptTripId);
+    }
+
+    private function recordHasActiveTrip(string $column, int $id, int $exceptTripId): bool
+    {
+        if (!in_array($column, ['driver_id', 'vehicle_id'], true)) {
+            return false;
+        }
+        $stmt = $this->db->prepare(
+            "SELECT COUNT(*) FROM trips
+             WHERE $column = :id AND trip_id <> :trip_id AND trip_status = 'IN_PROGRESS'"
+        );
+        $stmt->execute([':id' => $id, ':trip_id' => $exceptTripId]);
+
+        return (int) $stmt->fetchColumn() > 0;
+    }
+
+    private function reading(string $value): ?float
+    {
+        $value = str_replace(',', '', trim($value));
+        if (!preg_match('/^\d+(\.\d)?$/', $value) || (float) $value > 9999999) {
+            return null;
+        }
+
+        return (float) $value;
+    }
+
+    private function formatKm(float $value): string
+    {
+        return fmod($value, 1.0) === 0.0 ? number_format($value, 0) : number_format($value, 1);
     }
 
     private function lockBooking(int $id): ?array

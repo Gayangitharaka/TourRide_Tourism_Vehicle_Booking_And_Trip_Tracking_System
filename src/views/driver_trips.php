@@ -13,14 +13,14 @@ foreach ($trips as $trip) {
         break;
     }
 }
-if ($current === null) {
-    foreach ($trips as $trip) {
-        if (in_array($trip['trip_status'], ['IN_PROGRESS', 'ASSIGNED'], true)) {
-            $current = $trip;
-            break;
-        }
-    }
-}
+$km = static function (mixed $value): string {
+    $number = (float) $value;
+    $text = number_format($number, 1, '.', '');
+
+    return str_contains($text, '.0') ? (string) (int) $number : rtrim($text, '0');
+};
+$closeUrl = BASE_URL . '/driver/trips.php?tab=' . urlencode($tab);
+$notice = $tripNotice ?? null;
 $tabs = [
     'all' => 'All',
     'upcoming' => 'Upcoming',
@@ -28,6 +28,9 @@ $tabs = [
     'completed' => 'Completed',
 ];
 ?>
+<?php if (!$current && !empty($notice)): ?>
+  <div class="alert alert-<?= e($notice['type']) ?>" role="status"><?= e($notice['message']) ?></div>
+<?php endif; ?>
 <p class="page-lead">Trips assigned to you by the transport officer.</p>
 <nav class="tabs" aria-label="Trip status">
   <?php foreach ($tabs as $key => $label): ?>
@@ -45,27 +48,90 @@ $tabs = [
           <tr><td colspan="5">No trips in this tab.</td></tr>
         <?php endif; ?>
         <?php foreach ($trips as $trip): ?>
-          <tr>
+          <tr class="<?= $current && (int) $trip['trip_id'] === (int) $current['trip_id'] ? 'is-selected' : '' ?>">
             <td><?= e(Booking::reference((int) $trip['booking_id'])) ?></td>
             <td><?= e(date('d M Y', strtotime((string) $trip['booking_date']))) ?><br><?= e(date('h:i A', strtotime((string) $trip['booking_time']))) ?></td>
             <td><?= e($trip['pickup_location'] . ' → ' . $trip['destination']) ?></td>
             <td><?= ui_status(Booking::tripLabel($trip['trip_status'])) ?></td>
-            <td><a href="?tab=<?= e($tab) ?>&trip=<?= (int) $trip['trip_id'] ?>">View</a></td>
+            <td><a href="<?= e(BASE_URL) ?>/driver/trips.php?tab=<?= e($tab) ?>&amp;trip=<?= (int) $trip['trip_id'] ?>">View</a></td>
           </tr>
         <?php endforeach; ?>
       </tbody>
     </table>
   </div>
   <?php if ($current): ?>
-    <aside class="trip-panel">
-      <p class="trip-kicker"><?= $current['trip_status'] === 'IN_PROGRESS' ? 'Current Trip' : 'Assigned Trip' ?></p>
-      <h2><?= e(Booking::reference((int) $current['booking_id'])) ?> <?= ui_status(Booking::tripLabel($current['trip_status'])) ?></h2>
+    <dialog class="trip-dialog" id="trip-detail" aria-labelledby="trip-dialog-title">
+      <div class="trip-dialog-head">
+        <div>
+          <p class="trip-kicker"><?= $current['trip_status'] === 'IN_PROGRESS' ? 'Current Trip' : ($current['trip_status'] === 'COMPLETED' ? 'Completed Trip' : 'Assigned Trip') ?></p>
+          <h2 id="trip-dialog-title"><?= e(Booking::reference((int) $current['booking_id'])) ?> <?= ui_status(Booking::tripLabel($current['trip_status'])) ?></h2>
+        </div>
+        <a class="trip-dialog-close" href="<?= e($closeUrl) ?>" aria-label="Close">×</a>
+      </div>
+      <?php if (!empty($notice)): ?>
+        <div class="alert alert-<?= e($notice['type']) ?>" role="status"><?= e($notice['message']) ?></div>
+      <?php endif; ?>
       <div class="detail-row"><span>Vehicle</span><strong><?= e($current['vehicle_make'] . ' ' . $current['vehicle_model'] . ' · ' . $current['registration_number']) ?></strong></div>
       <div class="detail-row"><span>Customer</span><strong><?= e($current['customer_name']) ?></strong></div>
       <div class="detail-row"><span>Phone</span><strong><?= e($current['customer_phone'] ?: '—') ?></strong></div>
       <div class="detail-row"><span>Booked</span><strong><?= e(date('d M Y', strtotime((string) $current['booking_date']))) ?>, <?= e(date('h:i A', strtotime((string) $current['booking_time']))) ?></strong></div>
       <div class="detail-row"><span>Passengers</span><strong><?= (int) $current['passenger_count'] ?></strong></div>
       <div class="detail-row"><span>Route</span><strong><?= e($current['pickup_location'] . ' → ' . $current['destination']) ?></strong></div>
-    </aside>
+      <?php if ($current['start_odometer'] !== null): ?>
+        <div class="detail-row"><span>Start odometer</span><strong><?= e($km($current['start_odometer'])) ?> km</strong></div>
+      <?php endif; ?>
+      <?php if ($current['end_odometer'] !== null): ?>
+        <div class="detail-row"><span>End odometer</span><strong><?= e($km($current['end_odometer'])) ?> km</strong></div>
+        <div class="detail-row"><span>Distance</span><strong><?= e($km($current['distance'])) ?> km</strong></div>
+      <?php endif; ?>
+      <?php if (!empty($current['remarks'])): ?>
+        <div class="detail-row"><span>Remarks</span><strong><?= e($current['remarks']) ?></strong></div>
+      <?php endif; ?>
+      <?php if ($current['trip_status'] === 'ASSIGNED'): ?>
+        <form method="post" action="<?= e(BASE_URL) ?>/driver/trips.php" style="margin-top:1rem;">
+          <input type="hidden" name="csrf_token" value="<?= e(generateCsrfToken()) ?>" />
+          <input type="hidden" name="action" value="start" />
+          <input type="hidden" name="trip_id" value="<?= (int) $current['trip_id'] ?>" />
+          <input type="hidden" name="tab" value="<?= e($tab) ?>" />
+          <div class="form-group">
+            <label class="form-label" for="start_odometer">Starting odometer (km)</label>
+            <input class="form-control" id="start_odometer" name="start_odometer" inputmode="decimal" required autofocus placeholder="e.g. <?= e($km($current['current_odometer'])) ?>" />
+            <p class="field-hint">Cannot be lower than the vehicle mileage of <?= e($km($current['current_odometer'])) ?> km.</p>
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Start trip</button>
+        </form>
+      <?php elseif ($current['trip_status'] === 'IN_PROGRESS'): ?>
+        <form method="post" action="<?= e(BASE_URL) ?>/driver/trips.php" style="margin-top:1rem;">
+          <input type="hidden" name="csrf_token" value="<?= e(generateCsrfToken()) ?>" />
+          <input type="hidden" name="action" value="complete" />
+          <input type="hidden" name="trip_id" value="<?= (int) $current['trip_id'] ?>" />
+          <input type="hidden" name="tab" value="<?= e($tab) ?>" />
+          <div class="form-group">
+            <label class="form-label" for="end_odometer">Ending odometer (km)</label>
+            <input class="form-control" id="end_odometer" name="end_odometer" inputmode="decimal" required autofocus placeholder="e.g. <?= e($km($current['start_odometer'])) ?>" />
+            <p class="field-hint">Cannot be lower than the starting reading.</p>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="remarks">Remarks</label>
+            <textarea class="form-control" id="remarks" name="remarks" rows="3" placeholder="Optional note about the trip"></textarea>
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">Complete trip</button>
+        </form>
+      <?php endif; ?>
+    </dialog>
+    <script>
+      const tripDialog = document.getElementById('trip-detail');
+      const closeTripDialog = () => { window.location.href = <?= json_encode($closeUrl) ?>; };
+      if (tripDialog && typeof tripDialog.showModal === 'function') {
+        tripDialog.showModal();
+        tripDialog.addEventListener('cancel', (event) => {
+          event.preventDefault();
+          closeTripDialog();
+        });
+        tripDialog.addEventListener('click', (event) => {
+          if (event.target === tripDialog) closeTripDialog();
+        });
+      }
+    </script>
   <?php endif; ?>
 </div>
