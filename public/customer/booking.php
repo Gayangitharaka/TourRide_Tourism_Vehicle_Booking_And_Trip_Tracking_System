@@ -39,6 +39,9 @@ ui_open([
     <div class="detail-row"><span>Passengers</span><strong><?= (int) $booking['passenger_count'] ?></strong></div>
     <div class="detail-row"><span>Vehicle</span><strong><?= e($vehicle) ?></strong></div>
     <div class="detail-row"><span>Driver</span><strong><?= e($driver) ?></strong></div>
+    <?php if (!empty($booking['driver_name']) && !empty($booking['driver_phone'])): ?>
+      <div class="detail-row"><span>Driver phone</span><strong><a href="tel:<?= e(preg_replace('/\s+/', '', (string) $booking['driver_phone'])) ?>"><?= e($booking['driver_phone']) ?></a></strong></div>
+    <?php endif; ?>
     <?php if (!empty($booking['special_requests'])): ?>
       <div class="detail-row"><span>Notes</span><strong><?= e($booking['special_requests']) ?></strong></div>
     <?php endif; ?>

@@ -68,6 +68,9 @@ ui_open([
       <h2><?= e(Booking::reference((int) $live['booking_id'])) ?></h2>
       <div class="detail-row"><span>Vehicle</span><strong><?= e(trim(($live['vehicle_make'] ?? '') . ' ' . ($live['vehicle_model'] ?? '')) ?: 'Not assigned') ?></strong></div>
       <div class="detail-row"><span>Driver</span><strong><?= e($live['driver_name'] ?: 'Not assigned') ?></strong></div>
+      <?php if (!empty($live['driver_phone'])): ?>
+        <div class="detail-row"><span>Driver phone</span><strong><a href="tel:<?= e(preg_replace('/\s+/', '', (string) $live['driver_phone'])) ?>"><?= e($live['driver_phone']) ?></a></strong></div>
+      <?php endif; ?>
       <div class="detail-row"><span>Route</span><strong><?= e($live['pickup_location'] . ' → ' . $live['destination']) ?></strong></div>
       <a class="btn btn-primary btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/customer/tracking.php?ref=<?= e(Booking::reference((int) $live['booking_id'])) ?>">Live Tracking</a>
       <a class="btn btn-outline btn-full" style="margin-top:0.6rem;" href="<?= e(BASE_URL) ?>/customer/book.php">Book a Ride</a>

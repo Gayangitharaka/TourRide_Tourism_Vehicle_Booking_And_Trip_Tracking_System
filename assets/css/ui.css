@@ -417,6 +417,8 @@
 
 .summary-row span,
 .detail-row span { color: var(--text-muted); }
+.detail-row a { color: var(--accent); font-weight: 700; text-decoration: none; }
+.detail-row a:hover { text-decoration: underline; }
 
 .summary-total {
   display: flex;
