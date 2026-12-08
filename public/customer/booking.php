@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
+require_once __DIR__ . '/../../src/helpers/maps.php';
 require_once __DIR__ . '/../../src/models/Booking.php';
 ui_guard(ROLE_CUSTOMER);
 
@@ -14,9 +15,7 @@ if ($booking === null || (int) $booking['customer_id'] !== (int) $owner) {
 }
 
 $reference = Booking::reference((int) $booking['booking_id']);
-$vehicle = !empty($booking['vehicle_make'])
-    ? $booking['vehicle_make'] . ' ' . $booking['vehicle_model'] . ' · ' . $booking['registration_number']
-    : 'Not assigned yet';
+$vehicle = !empty($booking['vehicle_make']) ? maps_vehicle($booking) : 'Not assigned yet';
 $driver = $booking['driver_name'] ?: 'Not assigned yet';
 
 ui_open([
@@ -53,10 +52,25 @@ ui_open([
         <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/customer/payhere-start.php?id=<?= (int) $booking['booking_id'] ?>">Pay with PayHere</a>
       <?php endif; ?>
       <?php if ($booking['status'] === 'IN_PROGRESS'): ?>
-        <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/customer/tracking.php?ref=<?= e($reference) ?>">Live Tracking</a>
+        <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/customer/tracking.php?id=<?= (int) $booking['booking_id'] ?>">Live Tracking</a>
       <?php endif; ?>
     </div>
   </section>
-  <aside class="map-panel" aria-hidden="true"><i class="map-pin"></i><span><?= e($booking['pickup_location'] . ' → ' . $booking['destination']) ?></span></aside>
+  <aside>
+    <?php if (maps_key() === ''): ?>
+      <div class="alert alert-warning" role="status">Add GOOGLE_MAPS_API_KEY to the .env file to show the map.</div>
+    <?php endif; ?>
+    <div
+      id="live-map"
+      class="live-map"
+      data-mode="preview"
+      data-pickup="<?= e($booking['pickup_location']) ?>"
+      data-destination="<?= e($booking['destination']) ?>"
+    ></div>
+    <p class="field-hint" id="location-note" style="margin-top:0.75rem;">Driving route from the pickup to the destination.</p>
+  </aside>
 </div>
-<?php ui_close(); ?>
+<?php
+maps_scripts();
+ui_close();
+?>

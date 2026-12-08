@@ -72,7 +72,7 @@ ui_open([
         <div class="detail-row"><span>Driver phone</span><strong><a href="tel:<?= e(preg_replace('/\s+/', '', (string) $live['driver_phone'])) ?>"><?= e($live['driver_phone']) ?></a></strong></div>
       <?php endif; ?>
       <div class="detail-row"><span>Route</span><strong><?= e($live['pickup_location'] . ' → ' . $live['destination']) ?></strong></div>
-      <a class="btn btn-primary btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/customer/tracking.php?ref=<?= e(Booking::reference((int) $live['booking_id'])) ?>">Live Tracking</a>
+      <a class="btn btn-primary btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/customer/tracking.php?id=<?= (int) $live['booking_id'] ?>">Live Tracking</a>
       <a class="btn btn-outline btn-full" style="margin-top:0.6rem;" href="<?= e(BASE_URL) ?>/customer/book.php">Book a Ride</a>
     </aside>
   <?php else: ?>

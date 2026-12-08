@@ -66,7 +66,9 @@ ui_open([
     <?php endif; ?>
     <div class="form-actions">
       <a class="btn btn-outline" href="<?= e(BASE_URL) ?>/admin/bookings.php">Back</a>
-      <?php if (!empty($booking['trip_id'])): ?>
+      <?php if (($booking['trip_status'] ?? '') === 'IN_PROGRESS'): ?>
+        <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/admin/tracking.php?id=<?= (int) $booking['booking_id'] ?>">Live tracking</a>
+      <?php elseif (!empty($booking['trip_id'])): ?>
         <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/admin/trips.php">Open trips</a>
       <?php endif; ?>
     </div>

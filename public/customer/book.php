@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
 require_once __DIR__ . '/../../src/models/Booking.php';
 require_once __DIR__ . '/../../src/helpers/payhere.php';
+require_once __DIR__ . '/../../src/helpers/maps.php';
 ui_guard(ROLE_CUSTOMER);
 
 $bookings = new Booking();
@@ -108,6 +109,14 @@ if ($step === 1):
       <label class="form-label" for="destination">Destination</label>
       <input class="form-control" id="destination" name="destination" required value="<?= e($fields['destination']) ?>" />
     </div>
+    <div class="form-group span-2">
+      <p class="field-hint">Click the pickup or destination field, then click the map. The place name is written into that field.</p>
+      <?php if (maps_key() === ''): ?>
+        <div class="alert alert-warning" role="status">Add GOOGLE_MAPS_API_KEY to the .env file to choose the pickup and destination on the map.</div>
+      <?php else: ?>
+        <div id="book-map" class="live-map book-map"></div>
+      <?php endif; ?>
+    </div>
     <div class="form-group">
       <label class="form-label" for="time">Time</label>
       <input class="form-control" id="time" type="time" name="time" required value="<?= e($fields['time']) ?>" />
@@ -201,4 +210,7 @@ if ($step === 1):
 </section>
 <?php
 endif;
+if ($step === 1) {
+    maps_book_scripts();
+}
 ui_close();

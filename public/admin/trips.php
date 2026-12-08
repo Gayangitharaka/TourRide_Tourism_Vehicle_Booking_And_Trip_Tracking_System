@@ -29,7 +29,12 @@ ui_open([
           <td><?= e($trip['driver_name']) ?></td>
           <td><?= e($trip['vehicle_make'] . ' ' . $trip['vehicle_model']) ?></td>
           <td><?= ui_status(Booking::tripLabel($trip['trip_status'])) ?></td>
-          <td><a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= (int) $trip['booking_id'] ?>">View</a></td>
+          <td>
+            <a href="<?= e(BASE_URL) ?>/admin/booking.php?id=<?= (int) $trip['booking_id'] ?>">View</a>
+            <?php if ($trip['trip_status'] === 'IN_PROGRESS'): ?>
+              · <a href="<?= e(BASE_URL) ?>/admin/tracking.php?id=<?= (int) $trip['booking_id'] ?>">Track</a>
+            <?php endif; ?>
+          </td>
         </tr>
       <?php endforeach; ?>
     </tbody>

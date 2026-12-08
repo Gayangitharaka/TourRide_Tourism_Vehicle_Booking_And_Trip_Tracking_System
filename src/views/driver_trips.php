@@ -101,6 +101,7 @@ $tabs = [
           <button class="btn btn-primary btn-full" type="submit">Start trip</button>
         </form>
       <?php elseif ($current['trip_status'] === 'IN_PROGRESS'): ?>
+        <a class="btn btn-outline btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/driver/location.php">Open map</a>
         <form method="post" action="<?= e(BASE_URL) ?>/driver/trips.php" style="margin-top:1rem;">
           <input type="hidden" name="csrf_token" value="<?= e(generateCsrfToken()) ?>" />
           <input type="hidden" name="action" value="complete" />
@@ -135,3 +136,25 @@ $tabs = [
     </script>
   <?php endif; ?>
 </div>
+<?php
+$sharingTrip = $driver ? $bookings->activeTripForDriver((int) $driver['driver_id']) : null;
+if ($sharingTrip):
+    require_once __DIR__ . '/../helpers/maps.php';
+    ?>
+<div id="location-alert" class="alert alert-error" hidden></div>
+<p class="field-hint" id="location-note">Your location is shared automatically while this trip is in progress.</p>
+<div
+  id="live-map"
+  hidden
+  data-mode="driver"
+  data-auto="1"
+  data-status="IN_PROGRESS"
+  data-trip-id="<?= (int) $sharingTrip['trip_id'] ?>"
+  data-csrf="<?= e(generateCsrfToken()) ?>"
+  data-update-url="<?= e(BASE_URL) ?>/driver/location-update.php"
+></div>
+<button class="btn btn-outline" id="share-location" type="button" hidden>Try again</button>
+<?php
+    maps_scripts(false);
+endif;
+?>

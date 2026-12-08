@@ -26,12 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ),
                 default => 'Choose start or complete.',
             };
-            if ($reason === null && $action === 'start') {
-                $tab = 'in-progress';
-            } elseif ($reason === null && $action === 'complete') {
+            if ($reason === null && $action === 'complete') {
                 $tab = 'completed';
             }
-            setFlash($reason ?? ($action === 'start' ? 'Trip started.' : 'Trip completed.'), $reason ? 'error' : 'success');
+            setFlash($reason ?? ($action === 'start' ? 'Trip started. Your location is being shared.' : 'Trip completed.'), $reason ? 'error' : 'success');
+            if ($reason === null && $action === 'start') {
+                header('Location: ' . BASE_URL . '/driver/location.php');
+                exit();
+            }
         } catch (Throwable $e) {
             error_log('Trip update failed: ' . $e->getMessage());
             setFlash('The trip could not be updated. Please try again.', 'error');

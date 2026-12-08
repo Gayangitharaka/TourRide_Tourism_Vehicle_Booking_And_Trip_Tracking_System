@@ -567,6 +567,112 @@ class Booking
         }
     }
 
+    public function recordLocation(int $driverId, int $tripId, float $latitude, float $longitude): ?string
+    {
+        if ($latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180 || ($latitude === 0.0 && $longitude === 0.0)) {
+            return 'That location is not valid.';
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $trip = $this->lockTrip($tripId, $driverId);
+            if ($trip === null) {
+                $this->db->rollBack();
+                return 'That trip could not be found.';
+            }
+            if ($trip['trip_status'] !== 'IN_PROGRESS') {
+                $this->db->rollBack();
+                return 'Location can be shared only while the trip is in progress.';
+            }
+
+            $age = $this->db->prepare(
+                'SELECT TIMESTAMPDIFF(SECOND, recorded_time, NOW())
+                 FROM location_records
+                 WHERE trip_id = :trip_id
+                 ORDER BY location_id DESC
+                 LIMIT 1'
+            );
+            $age->execute([':trip_id' => $tripId]);
+            $seconds = $age->fetchColumn();
+            if ($seconds !== false && $seconds !== null && (int) $seconds < 10) {
+                $this->db->commit();
+                return null;
+            }
+
+            $this->db->prepare(
+                'INSERT INTO location_records (trip_id, latitude, longitude)
+                 VALUES (:trip_id, :latitude, :longitude)'
+            )->execute([
+                ':trip_id' => $tripId,
+                ':latitude' => number_format($latitude, 7, '.', ''),
+                ':longitude' => number_format($longitude, 7, '.', ''),
+            ]);
+            $this->db->commit();
+
+            return null;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function latestLocation(int $tripId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT latitude, longitude, recorded_time
+             FROM location_records
+             WHERE trip_id = :trip_id
+             ORDER BY location_id DESC
+             LIMIT 1'
+        );
+        $stmt->execute([':trip_id' => $tripId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function activeTripForDriver(int $driverId): ?array
+    {
+        $stmt = $this->db->prepare(
+            $this->tripSql() . " WHERE t.driver_id = :driver_id AND t.trip_status = 'IN_PROGRESS' ORDER BY t.trip_id DESC LIMIT 1"
+        );
+        $stmt->execute([':driver_id' => $driverId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function tripByBooking(int $bookingId): ?array
+    {
+        $stmt = $this->db->prepare($this->tripSql() . ' WHERE t.booking_id = :booking_id LIMIT 1');
+        $stmt->execute([':booking_id' => $bookingId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function inProgressForCustomer(int $userId): ?array
+    {
+        $stmt = $this->db->prepare(
+            $this->tripSql() . " WHERE c.user_id = :user_id AND t.trip_status = 'IN_PROGRESS' ORDER BY t.start_time DESC LIMIT 1"
+        );
+        $stmt->execute([':user_id' => $userId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function inProgressTrips(): array
+    {
+        $stmt = $this->db->query(
+            $this->tripSql() . " WHERE t.trip_status = 'IN_PROGRESS' ORDER BY t.start_time DESC"
+        );
+
+        return $stmt->fetchAll();
+    }
+
     public function tripsForDriver(int $driverId, string $tab = 'all'): array
     {
         $sql = $this->tripSql() . ' WHERE t.driver_id = :driver_id';
@@ -616,9 +722,9 @@ class Booking
     {
         return 'SELECT t.*, b.booking_id, b.pickup_location, b.destination, b.booking_date, b.booking_time,
                     b.passenger_count, b.trip_type, b.status AS booking_status,
-                    u.full_name AS customer_name, u.phone AS customer_phone,
+                    c.user_id AS customer_user_id, u.full_name AS customer_name, u.phone AS customer_phone,
                     v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model, v.current_odometer,
-                    du.full_name AS driver_name
+                    du.full_name AS driver_name, du.phone AS driver_phone
              FROM trips t
              INNER JOIN bookings b ON b.booking_id = t.booking_id
              INNER JOIN customers c ON c.customer_id = b.customer_id
