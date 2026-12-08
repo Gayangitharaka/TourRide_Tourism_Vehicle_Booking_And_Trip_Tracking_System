@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
+require_once __DIR__ . '/../../src/helpers/maps.php';
 require_once __DIR__ . '/../../src/models/Booking.php';
 ui_guard(ROLE_CUSTOMER);
 
@@ -8,12 +9,16 @@ $bookingModel = new Booking();
 $bookings = $bookingModel->forCustomer((int) getUserId());
 $counts = ['COMPLETED' => 0, 'IN_PROGRESS' => 0, 'PENDING' => 0];
 $live = null;
+$assigned = null;
 foreach ($bookings as $booking) {
     if (isset($counts[$booking['status']])) {
         $counts[$booking['status']]++;
     }
     if ($live === null && $booking['status'] === 'IN_PROGRESS') {
         $live = $booking;
+    }
+    if ($assigned === null && $booking['status'] === 'ASSIGNED') {
+        $assigned = $booking;
     }
 }
 
@@ -74,6 +79,19 @@ ui_open([
       <div class="detail-row"><span>Route</span><strong><?= e($live['pickup_location'] . ' → ' . $live['destination']) ?></strong></div>
       <a class="btn btn-primary btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/customer/tracking.php?id=<?= (int) $live['booking_id'] ?>">Live Tracking</a>
       <a class="btn btn-outline btn-full" style="margin-top:0.6rem;" href="<?= e(BASE_URL) ?>/customer/book.php">Book a Ride</a>
+    </aside>
+  <?php elseif ($assigned): ?>
+    <aside class="trip-panel">
+      <p class="trip-kicker">Driver on the way</p>
+      <h2><?= e(Booking::reference((int) $assigned['booking_id'])) ?></h2>
+      <p class="page-lead">Your driver is coming to the pickup. Live tracking starts when the trip begins.</p>
+      <div class="detail-row"><span>Driver</span><strong><?= e($assigned['driver_name'] ?: 'Not assigned') ?></strong></div>
+      <?php if (!empty($assigned['driver_phone'])): ?>
+        <div class="detail-row"><span>Driver phone</span><strong><a href="<?= e(maps_phone_href((string) $assigned['driver_phone'])) ?>"><?= e($assigned['driver_phone']) ?></a></strong></div>
+      <?php endif; ?>
+      <div class="detail-row"><span>Vehicle</span><strong><?= e(maps_vehicle($assigned)) ?></strong></div>
+      <div class="detail-row"><span>Pickup</span><strong><?= e($assigned['pickup_location']) ?></strong></div>
+      <a class="btn btn-primary btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/customer/booking.php?id=<?= (int) $assigned['booking_id'] ?>">View booking</a>
     </aside>
   <?php else: ?>
     <aside class="trip-panel">

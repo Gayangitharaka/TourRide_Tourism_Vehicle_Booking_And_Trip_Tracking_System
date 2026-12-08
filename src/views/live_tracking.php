@@ -33,6 +33,10 @@ $note = match ($trip['trip_status']) {
         data-lat="<?= e((string) $point['latitude']) ?>"
         data-lng="<?= e((string) $point['longitude']) ?>"
       <?php endif; ?>
+      <?php if ($audience === 'customer'): ?>
+        data-pickup="<?= e($trip['pickup_location']) ?>"
+        data-destination="<?= e($trip['destination']) ?>"
+      <?php endif; ?>
     ></div>
     <p class="field-hint" id="location-note" style="margin-top:0.75rem;"><?= e($note) ?></p>
   </section>
@@ -48,6 +52,10 @@ $note = match ($trip['trip_status']) {
       <div class="detail-row"><span>Driver phone</span><strong><a href="tel:<?= e(preg_replace('/\s+/', '', (string) $trip['driver_phone'])) ?>"><?= e($trip['driver_phone']) ?></a></strong></div>
     <?php endif; ?>
     <div class="detail-row"><span>Route</span><strong><?= e($route) ?></strong></div>
+    <?php if ($audience === 'customer'): ?>
+      <div class="detail-row"><span>Distance</span><strong id="trip-distance"><?= $trip['trip_status'] === 'IN_PROGRESS' || $showPoint ? 'Calculating' : '—' ?></strong></div>
+      <div class="detail-row"><span>Remaining</span><strong id="trip-remaining"><?= $showPoint ? 'Calculating' : 'Waiting for the driver' ?></strong></div>
+    <?php endif; ?>
     <div class="detail-row"><span>Status</span><strong><?= ui_status(Booking::tripLabel($trip['trip_status'])) ?></strong></div>
     <div class="detail-row"><span>Last location</span><strong id="location-time"><?= e($showPoint ? maps_time((string) $point['recorded_time']) : 'Waiting for the driver') ?></strong></div>
     <a class="btn btn-outline btn-full" style="margin-top:1rem;" href="<?= e($backUrl) ?>"><?= e($backLabel) ?></a>

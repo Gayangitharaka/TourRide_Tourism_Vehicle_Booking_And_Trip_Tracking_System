@@ -633,6 +633,17 @@ class Booking
         return $row ?: null;
     }
 
+    public function assignedTripForDriver(int $driverId): ?array
+    {
+        $stmt = $this->db->prepare(
+            $this->tripSql() . " WHERE t.driver_id = :driver_id AND t.trip_status = 'ASSIGNED' ORDER BY b.booking_date ASC, b.booking_time ASC LIMIT 1"
+        );
+        $stmt->execute([':driver_id' => $driverId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
     public function activeTripForDriver(int $driverId): ?array
     {
         $stmt = $this->db->prepare(
@@ -721,7 +732,7 @@ class Booking
     private function tripSql(): string
     {
         return 'SELECT t.*, b.booking_id, b.pickup_location, b.destination, b.booking_date, b.booking_time,
-                    b.passenger_count, b.trip_type, b.status AS booking_status,
+                    b.passenger_count, b.trip_type, b.special_requests, b.status AS booking_status,
                     c.user_id AS customer_user_id, u.full_name AS customer_name, u.phone AS customer_phone,
                     v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model, v.current_odometer,
                     du.full_name AS driver_name, du.phone AS driver_phone

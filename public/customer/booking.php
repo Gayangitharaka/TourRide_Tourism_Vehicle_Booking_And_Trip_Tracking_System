@@ -67,7 +67,7 @@ ui_open([
       data-pickup="<?= e($booking['pickup_location']) ?>"
       data-destination="<?= e($booking['destination']) ?>"
     ></div>
-    <p class="field-hint" id="location-note" style="margin-top:0.75rem;">Driving route from the pickup to the destination.</p>
+    <p class="field-hint" id="location-note" style="margin-top:0.75rem;"><?= $booking['status'] === 'ASSIGNED' ? 'Your driver is coming to the pickup. This is the route for the trip. Live tracking starts when the driver starts the trip.' : 'Driving route from the pickup to the destination.' ?></p>
   </aside>
 </div>
 <?php

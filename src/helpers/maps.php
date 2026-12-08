@@ -70,6 +70,32 @@ function maps_vehicle(array $trip): string
     return $name !== '' ? $name : 'Not assigned';
 }
 
+function maps_from_here_url(string $place): string
+{
+    return 'https://www.google.com/maps/dir/?api=1&origin=' . rawurlencode('My Location')
+        . '&destination=' . rawurlencode($place)
+        . '&travelmode=driving';
+}
+
+function maps_directions_url(string $pickup, string $destination): string
+{
+    return 'https://www.google.com/maps/dir/?api=1&origin=' . rawurlencode($pickup)
+        . '&destination=' . rawurlencode($destination)
+        . '&travelmode=driving';
+}
+
+function maps_pickup_url(string $pickup): string
+{
+    return maps_from_here_url($pickup);
+}
+
+function maps_phone_href(string $phone): string
+{
+    $number = preg_replace('/[^\d+]/', '', $phone) ?? '';
+
+    return $number === '' ? '' : 'tel:' . $number;
+}
+
 function maps_time(?string $recorded): string
 {
     if ($recorded === null || $recorded === '') {

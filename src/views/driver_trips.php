@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../models/Booking.php';
+require_once __DIR__ . '/../helpers/maps.php';
 
 $bookings = new Booking();
 $driver = $bookings->driverForUser((int) getUserId());
@@ -20,6 +21,8 @@ $km = static function (mixed $value): string {
     return str_contains($text, '.0') ? (string) (int) $number : rtrim($text, '0');
 };
 $closeUrl = BASE_URL . '/driver/trips.php?tab=' . urlencode($tab);
+$runningTrip = $driver ? $bookings->activeTripForDriver((int) $driver['driver_id']) : null;
+$pickupTrip = $runningTrip ? null : ($driver ? $bookings->assignedTripForDriver((int) $driver['driver_id']) : null);
 $notice = $tripNotice ?? null;
 $tabs = [
     'all' => 'All',
@@ -32,6 +35,29 @@ $tabs = [
   <div class="alert alert-<?= e($notice['type']) ?>" role="status"><?= e($notice['message']) ?></div>
 <?php endif; ?>
 <p class="page-lead">Trips assigned to you by the transport officer.</p>
+<?php if ($pickupTrip): ?>
+  <section class="trip-panel" style="margin-bottom:1rem;">
+    <p class="trip-kicker">Pickup</p>
+    <h2>Go to the pickup</h2>
+    <p class="page-lead">The trip is not running yet. Navigate to the pickup, then start the trip when the customer is collected.</p>
+    <div class="detail-row"><span>Customer</span><strong><?= e($pickupTrip['customer_name']) ?></strong></div>
+    <div class="detail-row"><span>Pickup</span><strong><?= e($pickupTrip['pickup_location']) ?></strong></div>
+    <div class="detail-row"><span>Booking</span><strong><?= e(Booking::reference((int) $pickupTrip['booking_id'])) ?></strong></div>
+    <a class="btn btn-primary btn-full" style="margin-top:1rem;" target="_blank" rel="noopener" href="<?= e(maps_pickup_url((string) $pickupTrip['pickup_location'])) ?>">Navigate to pickup</a>
+    <form method="post" action="<?= e(BASE_URL) ?>/driver/trips.php" style="margin-top:1rem;">
+      <input type="hidden" name="csrf_token" value="<?= e(generateCsrfToken()) ?>" />
+      <input type="hidden" name="action" value="start" />
+      <input type="hidden" name="trip_id" value="<?= (int) $pickupTrip['trip_id'] ?>" />
+      <input type="hidden" name="tab" value="upcoming" />
+      <div class="form-group">
+        <label class="form-label" for="pickup_start_odometer">Starting odometer (km)</label>
+        <input class="form-control" id="pickup_start_odometer" name="start_odometer" inputmode="decimal" required placeholder="e.g. <?= e($km($pickupTrip['current_odometer'])) ?>" />
+        <p class="field-hint">Enter this when the customer is in the vehicle. It cannot be lower than <?= e($km($pickupTrip['current_odometer'])) ?> km.</p>
+      </div>
+      <button class="btn btn-primary btn-full" type="submit">Start trip</button>
+    </form>
+  </section>
+<?php endif; ?>
 <nav class="tabs" aria-label="Trip status">
   <?php foreach ($tabs as $key => $label): ?>
     <a class="<?= $tab === $key ? 'is-active' : '' ?>" href="?tab=<?= e($key) ?>"><?= e($label) ?></a>
@@ -71,12 +97,17 @@ $tabs = [
       <?php if (!empty($notice)): ?>
         <div class="alert alert-<?= e($notice['type']) ?>" role="status"><?= e($notice['message']) ?></div>
       <?php endif; ?>
-      <div class="detail-row"><span>Vehicle</span><strong><?= e($current['vehicle_make'] . ' ' . $current['vehicle_model'] . ' · ' . $current['registration_number']) ?></strong></div>
       <div class="detail-row"><span>Customer</span><strong><?= e($current['customer_name']) ?></strong></div>
-      <div class="detail-row"><span>Phone</span><strong><?= e($current['customer_phone'] ?: '—') ?></strong></div>
+      <div class="detail-row"><span>Phone</span><strong><?php $driverPhoneHref = maps_phone_href((string) ($current['customer_phone'] ?? '')); if ($driverPhoneHref !== ''): ?><a href="<?= e($driverPhoneHref) ?>"><?= e($current['customer_phone']) ?></a><?php else: ?>—<?php endif; ?></strong></div>
+      <div class="detail-row"><span>Trip</span><strong><?= e((string) $current['trip_type']) ?></strong></div>
+      <div class="detail-row"><span>Vehicle</span><strong><?= e(maps_vehicle($current)) ?></strong></div>
       <div class="detail-row"><span>Booked</span><strong><?= e(date('d M Y', strtotime((string) $current['booking_date']))) ?>, <?= e(date('h:i A', strtotime((string) $current['booking_time']))) ?></strong></div>
       <div class="detail-row"><span>Passengers</span><strong><?= (int) $current['passenger_count'] ?></strong></div>
-      <div class="detail-row"><span>Route</span><strong><?= e($current['pickup_location'] . ' → ' . $current['destination']) ?></strong></div>
+      <div class="detail-row"><span>Pickup</span><strong><?= e($current['pickup_location']) ?></strong></div>
+      <div class="detail-row"><span>Destination</span><strong><?= e($current['destination']) ?></strong></div>
+      <?php if (trim((string) ($current['special_requests'] ?? '')) !== ''): ?>
+        <div class="detail-row"><span>Notes</span><strong><?= e($current['special_requests']) ?></strong></div>
+      <?php endif; ?>
       <?php if ($current['start_odometer'] !== null): ?>
         <div class="detail-row"><span>Start odometer</span><strong><?= e($km($current['start_odometer'])) ?> km</strong></div>
       <?php endif; ?>
@@ -88,6 +119,8 @@ $tabs = [
         <div class="detail-row"><span>Remarks</span><strong><?= e($current['remarks']) ?></strong></div>
       <?php endif; ?>
       <?php if ($current['trip_status'] === 'ASSIGNED'): ?>
+        <p class="field-hint" style="margin-top:1rem;">Go to the pickup first. Start the trip when the customer is collected.</p>
+        <a class="btn btn-primary btn-full" style="margin-top:0.6rem;" target="_blank" rel="noopener" href="<?= e(maps_pickup_url((string) $current['pickup_location'])) ?>">Navigate to pickup</a>
         <form method="post" action="<?= e(BASE_URL) ?>/driver/trips.php" style="margin-top:1rem;">
           <input type="hidden" name="csrf_token" value="<?= e(generateCsrfToken()) ?>" />
           <input type="hidden" name="action" value="start" />
@@ -101,7 +134,8 @@ $tabs = [
           <button class="btn btn-primary btn-full" type="submit">Start trip</button>
         </form>
       <?php elseif ($current['trip_status'] === 'IN_PROGRESS'): ?>
-        <a class="btn btn-outline btn-full" style="margin-top:1rem;" href="<?= e(BASE_URL) ?>/driver/location.php">Open map</a>
+        <a class="btn btn-primary btn-full" style="margin-top:1rem;" target="_blank" rel="noopener" href="<?= e(maps_from_here_url((string) $current['destination'])) ?>">Navigate to destination</a>
+        <a class="btn btn-outline btn-full" style="margin-top:0.6rem;" href="<?= e(BASE_URL) ?>/driver/location.php">Open map</a>
         <form method="post" action="<?= e(BASE_URL) ?>/driver/trips.php" style="margin-top:1rem;">
           <input type="hidden" name="csrf_token" value="<?= e(generateCsrfToken()) ?>" />
           <input type="hidden" name="action" value="complete" />

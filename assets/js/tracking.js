@@ -35,10 +35,90 @@
     const position = { lat: lat, lng: lng };
     mapApi.marker.setPosition(position);
     mapApi.marker.setMap(mapApi.map);
+    mapApi.hasPoint = true;
+    if (root.dataset.mode === 'driver' && root.dataset.leg) {
+      scheduleLeg(lat, lng);
+      return;
+    }
+    refreshRemaining(lat, lng);
     mapApi.map.panTo(position);
-    if (!mapApi.hasPoint) {
+    if (mapApi.map.getZoom() < 14) {
       mapApi.map.setZoom(15);
-      mapApi.hasPoint = true;
+    }
+  }
+
+  const distanceNode = document.getElementById('trip-distance');
+  const remainingNode = document.getElementById('trip-remaining');
+  let routeMeters = null;
+  let remainingAt = 0;
+  let remainingFrom = null;
+  let remainingBusy = false;
+
+  function formatKm(meters) {
+    const km = meters / 1000;
+    if (km < 0.1) {
+      return '0 km';
+    }
+    return (km < 10 ? km.toFixed(1) : String(Math.round(km))) + ' km';
+  }
+
+  function movedMeters(from, lat, lng) {
+    const radius = 6371000;
+    const dLat = (lat - from.lat) * Math.PI / 180;
+    const dLng = (lng - from.lng) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) ** 2
+      + Math.cos(from.lat * Math.PI / 180) * Math.cos(lat * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+    return 2 * radius * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+
+  async function roadMeters(origin, destination) {
+    const { Route } = await google.maps.importLibrary('routes');
+    const { routes } = await Route.computeRoutes({
+      origin: origin,
+      destination: destination,
+      travelMode: 'DRIVING',
+      fields: ['distanceMeters'],
+    });
+    const meters = routes && routes[0] ? routes[0].distanceMeters : null;
+    return Number.isFinite(meters) ? meters : null;
+  }
+
+  async function showRouteDistance() {
+    if (!distanceNode || routeMeters !== null || !root.dataset.pickup || !root.dataset.destination) {
+      return;
+    }
+    routeMeters = 0;
+    try {
+      const meters = await roadMeters(
+        root.dataset.pickup + ', Sri Lanka',
+        root.dataset.destination + ', Sri Lanka'
+      );
+      routeMeters = meters;
+      distanceNode.textContent = meters === null ? '—' : formatKm(meters);
+    } catch (error) {
+      routeMeters = null;
+      distanceNode.textContent = '—';
+    }
+  }
+
+  async function refreshRemaining(lat, lng) {
+    if (!remainingNode || remainingBusy || !root.dataset.destination || !window.google) {
+      return;
+    }
+    const now = Date.now();
+    if (remainingFrom && now - remainingAt < 60000 && movedMeters(remainingFrom, lat, lng) < 400) {
+      return;
+    }
+    remainingBusy = true;
+    remainingAt = now;
+    remainingFrom = { lat: lat, lng: lng };
+    try {
+      const meters = await roadMeters({ lat: lat, lng: lng }, root.dataset.destination + ', Sri Lanka');
+      remainingNode.textContent = meters === null ? '—' : formatKm(meters);
+    } catch (error) {
+      remainingNode.textContent = '—';
+    } finally {
+      remainingBusy = false;
     }
   }
 
@@ -118,8 +198,8 @@
         return;
       }
       applyPoint(data);
-      if (note && root.dataset.mode === 'driver') {
-        note.textContent = 'Sharing your location.';
+      if (note && root.dataset.mode === 'driver' && root.dataset.leg !== 'pickup') {
+        note.textContent = 'Sharing your location. The line runs from your current location to the destination.';
       }
       showRetry(false);
     } catch (error) {
@@ -176,23 +256,174 @@
     const lat = parseFloat(root.dataset.lat);
     const lng = parseFloat(root.dataset.lng);
     const hasPoint = Number.isFinite(lat) && Number.isFinite(lng);
+    const navigating = root.dataset.mode === 'preview'
+      ? !!(root.dataset.pickup && root.dataset.destination)
+      : root.dataset.mode === 'driver' && !!root.dataset.leg;
     const center = hasPoint ? { lat: lat, lng: lng } : { lat: 7.2906, lng: 80.6337 };
-    const map = new google.maps.Map(root, {
-      center: center,
-      zoom: hasPoint ? 15 : 7,
+    const options = {
+      center: navigating ? { lat: 7.2906, lng: 80.6337 } : center,
+      zoom: navigating ? 8 : (hasPoint ? 15 : 7),
       mapTypeControl: false,
       streetViewControl: false,
       fullscreenControl: false,
-    });
+    };
+    if (navigating) {
+      options.mapId = 'DEMO_MAP_ID';
+      options.renderingType = 'VECTOR';
+    }
+    const map = new google.maps.Map(root, options);
     mapApi = {
       map: map,
-      marker: new google.maps.Marker({ map: hasPoint ? map : null, position: center }),
+      marker: new google.maps.Marker({
+        map: hasPoint ? map : null,
+        position: center,
+        title: root.dataset.mode === 'driver' ? 'Your location' : 'Driver',
+      }),
       hasPoint: hasPoint,
     };
     if (root.dataset.mode === 'preview') {
       drawRoute(map);
     }
+    if (root.dataset.mode === 'driver' && root.dataset.leg) {
+      if (hasPoint) {
+        drawLeg({ lat: lat, lng: lng });
+      } else {
+        readPosition().then(function (position) {
+          const here = { lat: position.coords.latitude, lng: position.coords.longitude };
+          mapApi.marker.setPosition(here);
+          mapApi.marker.setMap(map);
+          mapApi.hasPoint = true;
+          drawLeg(here);
+        }).catch(function (error) {
+          showAlert(error && error.message ? error.message : 'Allow location access to show the route to the pickup.', 'warning');
+        });
+      }
+    }
+    showRouteDistance();
+    if (hasPoint && remainingNode) {
+      refreshRemaining(lat, lng);
+    }
   };
+
+  function latRad(lat) {
+    const sin = Math.sin((lat * Math.PI) / 180);
+    const rad = Math.log((1 + sin) / (1 - sin)) / 2;
+    return Math.max(Math.min(rad, Math.PI), -Math.PI) / 2;
+  }
+
+  function fitRoute(map, bounds) {
+    if (!bounds || bounds.isEmpty()) {
+      return;
+    }
+    const ne = bounds.getNorthEast();
+    const sw = bounds.getSouthWest();
+    const pad = 56;
+    const width = Math.max(root.clientWidth - pad * 2, 1);
+    const height = Math.max(root.clientHeight - pad * 2, 1);
+    const latFraction = Math.abs(latRad(ne.lat()) - latRad(sw.lat())) / Math.PI;
+    let lngDiff = ne.lng() - sw.lng();
+    if (lngDiff < 0) {
+      lngDiff += 360;
+    }
+    const lngFraction = lngDiff / 360;
+    if (!latFraction || !lngFraction) {
+      map.setCenter(bounds.getCenter());
+      map.setZoom(14);
+      return;
+    }
+    const zoom = Math.min(
+      Math.log2(height / 256 / latFraction),
+      Math.log2(width / 256 / lngFraction),
+      16
+    );
+    map.setCenter(bounds.getCenter());
+    map.setZoom(zoom);
+  }
+
+  let legToken = 0;
+  let legAt = 0;
+  let legFrom = null;
+  let legLines = [];
+  let legMarker = null;
+
+  function clearLeg() {
+    legLines.forEach(function (line) {
+      line.setMap(null);
+    });
+    legLines = [];
+    if (legMarker) {
+      legMarker.setMap(null);
+      legMarker = null;
+    }
+  }
+
+  function scheduleLeg(lat, lng) {
+    if (!mapApi || root.dataset.mode !== 'driver' || !root.dataset.leg) {
+      return;
+    }
+    const now = Date.now();
+    if (legFrom && now - legAt < 60000 && movedMeters(legFrom, lat, lng) < 500) {
+      return;
+    }
+    legAt = now;
+    legFrom = { lat: lat, lng: lng };
+    drawLeg({ lat: lat, lng: lng });
+  }
+
+  async function drawLeg(origin) {
+    if (!mapApi || root.dataset.mode !== 'driver' || !root.dataset.leg) {
+      return;
+    }
+    const place = root.dataset.leg === 'pickup' ? root.dataset.pickup : root.dataset.destination;
+    if (!place || !origin) {
+      return;
+    }
+    const token = ++legToken;
+    try {
+      const { Route } = await google.maps.importLibrary('routes');
+      const { routes } = await Route.computeRoutes({
+        origin: origin,
+        destination: place + ', Sri Lanka',
+        travelMode: 'DRIVING',
+        fields: ['path'],
+      });
+      if (token !== legToken) {
+        return;
+      }
+      const route = routes && routes[0];
+      const path = route && route.path;
+      if (!path || !path.length) {
+        return;
+      }
+      clearLeg();
+      legLines = route.createPolylines();
+      const bounds = new google.maps.LatLngBounds();
+      bounds.extend(origin);
+      legLines.forEach(function (line) {
+        line.setMap(mapApi.map);
+      });
+      path.forEach(function (point) {
+        bounds.extend(point);
+      });
+      legMarker = new google.maps.Marker({
+        map: mapApi.map,
+        position: path[path.length - 1],
+        label: root.dataset.leg === 'pickup' ? 'P' : 'B',
+        title: place,
+      });
+      fitRoute(mapApi.map, bounds);
+      if (note) {
+        note.textContent = root.dataset.leg === 'pickup'
+          ? 'The line runs from your current location to the pickup.'
+          : 'The line runs from your current location to the destination.';
+      }
+      root.dataset.route = 'OK';
+    } catch (error) {
+      if (token === legToken && note) {
+        note.textContent = 'The route from your current location could not be drawn.';
+      }
+    }
+  }
 
   async function drawRoute(map) {
     if (!root.dataset.pickup || !root.dataset.destination || !google.maps.importLibrary) {
@@ -219,13 +450,13 @@
       path.forEach(function (point) {
         bounds.extend(point);
       });
-      map.fitBounds(bounds, 48);
+      fitRoute(map, bounds);
       new google.maps.Marker({ map: map, position: path[0], label: 'A', title: root.dataset.pickup });
       new google.maps.Marker({ map: map, position: path[path.length - 1], label: 'B', title: root.dataset.destination });
       root.dataset.route = 'OK';
     } catch (error) {
       root.dataset.route = 'FAIL';
-      if (note) {
+      if (note && root.dataset.mode !== 'driver') {
         note.textContent = 'Pickup and destination for this booking.';
       }
       showRoute(map);
