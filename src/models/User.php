@@ -208,6 +208,17 @@ class User
         ]);
     }
 
+    public function updateAccountStatus(int $userId, string $status): void
+    {
+        $stmt = $this->db->prepare(
+            'UPDATE users SET account_status = :account_status WHERE user_id = :user_id'
+        );
+        $stmt->execute([
+            ':account_status' => $status,
+            ':user_id' => $userId,
+        ]);
+    }
+
     public function delete(int $userId): void
     {
         $stmt = $this->db->prepare('DELETE FROM users WHERE user_id = :user_id');
