@@ -72,6 +72,22 @@ CREATE TABLE vehicles (
     CHECK (current_odometer >= 0)
 ) ENGINE=InnoDB;
 
+CREATE TABLE vehicle_rates (
+    vehicle_type VARCHAR(50) PRIMARY KEY,
+    rate_per_km DECIMAL(10,2) NOT NULL,
+    seats INT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CHECK (rate_per_km >= 0),
+    CHECK (seats > 0)
+) ENGINE=InnoDB;
+
+INSERT INTO vehicle_rates (vehicle_type, rate_per_km, seats) VALUES
+    ('Car', 85.00, 4),
+    ('SUV', 120.00, 6),
+    ('Van', 160.00, 10),
+    ('Minibus', 200.00, 18),
+    ('Bus', 250.00, 40);
+
 CREATE TABLE bookings (
     booking_id INT AUTO_INCREMENT PRIMARY KEY,
     customer_id INT NOT NULL,
@@ -82,6 +98,9 @@ CREATE TABLE bookings (
     passenger_count INT NOT NULL,
     trip_type VARCHAR(50) NOT NULL,
     special_requests TEXT,
+    fare_type VARCHAR(50),
+    distance_km DECIMAL(10,1),
+    rate_per_km DECIMAL(10,2),
     total_amount DECIMAL(10,2) DEFAULT 0,
     status ENUM(
         'PENDING', 'APPROVED', 'ASSIGNED',

@@ -97,7 +97,7 @@ ui_open([
     <aside class="trip-panel">
       <p class="trip-kicker">Next ride</p>
       <h2>Book a vehicle</h2>
-      <p class="page-lead">Send a request with the pickup, destination, date, and passenger count. A transport officer assigns the vehicle and driver.</p>
+      <p class="page-lead">Send a request with the pickup, destination, date, and passenger count.</p>
       <a class="btn btn-primary btn-full" href="<?= e(BASE_URL) ?>/customer/book.php">Book a Ride</a>
     </aside>
   <?php endif; ?>

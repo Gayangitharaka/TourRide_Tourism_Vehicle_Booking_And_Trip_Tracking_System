@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
 require_once __DIR__ . '/../../src/models/Vehicle.php';
 require_once __DIR__ . '/../../src/models/Booking.php';
+require_once __DIR__ . '/../../src/models/Rate.php';
 ui_guard(ROLE_TRANSPORT_OFFICER);
 
 $availableVehicles = (new Vehicle())->countStatus('AVAILABLE');
@@ -11,6 +12,7 @@ $pendingBookings = $bookingModel->countStatus('PENDING');
 $todayTrips = $bookingModel->countTripsOn(date('Y-m-d'));
 $activeTrips = $bookingModel->countActiveTrips();
 $recentBookings = $bookingModel->all(null, 6);
+$fareRates = (new Rate())->all();
 
 ui_open([
     'title' => 'Dashboard',
@@ -37,6 +39,24 @@ ui_open([
     <div><div class="stat-value"><?= (int) $availableVehicles ?></div><div class="stat-label">Available Vehicles</div></div>
   </a>
 </div>
+<section class="table-card" style="margin-bottom:1rem;">
+  <div class="toolbar" style="padding:1rem 1rem 0;">
+    <h2 style="color:var(--primary);font-size:1.1rem;">Fare rates</h2>
+    <a class="section-link" href="<?= e(BASE_URL) ?>/admin/rates.php">Edit rates →</a>
+  </div>
+  <table class="data-table">
+      <thead><tr><th>Vehicle type</th><th>Seats</th><th>Rate</th></tr></thead>
+    <tbody>
+      <?php foreach ($fareRates as $rate): ?>
+        <tr>
+          <td><?= e($rate['vehicle_type']) ?></td>
+          <td><?= (int) $rate['seats'] ?></td>
+          <td><?= e(ui_lkr($rate['rate_per_km'])) ?> / km</td>
+        </tr>
+      <?php endforeach; ?>
+    </tbody>
+  </table>
+</section>
 <div class="two-col">
   <section class="table-card">
     <div class="toolbar" style="padding:1rem 1rem 0;">

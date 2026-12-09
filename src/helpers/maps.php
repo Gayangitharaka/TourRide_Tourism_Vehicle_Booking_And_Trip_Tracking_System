@@ -36,6 +36,53 @@ function maps_env(string $key): string
     return trim((string) ($vars[$key] ?? ''));
 }
 
+function maps_driving_km(string $origin, string $destination): ?float
+{
+    $key = maps_key();
+    $origin = trim($origin);
+    $destination = trim($destination);
+    if ($key === '' || !function_exists('curl_init') || strlen($origin) < 3 || strlen($destination) < 3) {
+        return null;
+    }
+
+    $payload = json_encode([
+        'origin' => ['address' => $origin . ', Sri Lanka'],
+        'destination' => ['address' => $destination . ', Sri Lanka'],
+        'travelMode' => 'DRIVE',
+        'routingPreference' => 'TRAFFIC_UNAWARE',
+    ]);
+    $ch = curl_init('https://routes.googleapis.com/directions/v2:computeRoutes');
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $payload,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 12,
+        CURLOPT_HTTPHEADER => [
+            'Content-Type: application/json',
+            'X-Goog-Api-Key: ' . $key,
+            'X-Goog-FieldMask: routes.distanceMeters',
+        ],
+    ]);
+    $body = curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if ($body === false || $code !== 200) {
+        error_log('Driving distance lookup failed with HTTP ' . $code);
+        return null;
+    }
+    $data = json_decode($body, true);
+    $meters = $data['routes'][0]['distanceMeters'] ?? null;
+    if (!is_numeric($meters)) {
+        return null;
+    }
+    $km = round(((float) $meters) / 1000, 1);
+    if ($km < 0.1 || $km > 1500) {
+        return null;
+    }
+
+    return $km;
+}
+
 function maps_key(): string
 {
     return maps_env('GOOGLE_MAPS_API_KEY');

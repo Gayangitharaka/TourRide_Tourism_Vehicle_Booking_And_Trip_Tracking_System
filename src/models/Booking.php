@@ -120,11 +120,18 @@ class Booking
         return $errors;
     }
 
-    public function create(int $userId, array $input, int $amount): int
+    public function create(int $userId, array $input, array $quote): int
     {
         $customerId = $this->customerIdForUser($userId);
         if ($customerId === null) {
             throw new RuntimeException('Your customer profile is missing. Register again or contact the transport officer.');
+        }
+        $amount = round((float) ($quote['total_amount'] ?? 0), 2);
+        $distance = round((float) ($quote['distance_km'] ?? 0), 1);
+        $rate = round((float) ($quote['rate_per_km'] ?? 0), 2);
+        $fareType = trim((string) ($quote['vehicle_type'] ?? ''));
+        if ($amount <= 0 || $distance < 0.1 || $rate < 0 || $fareType === '') {
+            throw new RuntimeException('The fare could not be calculated. Check the pickup and destination.');
         }
 
         $notes = trim(strip_tags((string) ($input['notes'] ?? '')));
@@ -133,15 +140,16 @@ class Booking
             $time .= ':00';
         }
 
+        $this->ensureFareColumns();
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare(
                 'INSERT INTO bookings (
                     customer_id, pickup_location, destination, booking_date, booking_time,
-                    passenger_count, trip_type, special_requests, total_amount, status
+                    passenger_count, trip_type, special_requests, fare_type, distance_km, rate_per_km, total_amount, status
                  ) VALUES (
                     :customer_id, :pickup, :destination, :booking_date, :booking_time,
-                    :passengers, :trip_type, :notes, :amount, :status
+                    :passengers, :trip_type, :notes, :fare_type, :distance_km, :rate_per_km, :amount, :status
                  )'
             );
             $stmt->execute([
@@ -153,7 +161,10 @@ class Booking
                 ':passengers' => (int) $input['passengers'],
                 ':trip_type' => trim((string) $input['trip_type']),
                 ':notes' => $notes === '' ? null : $notes,
-                ':amount' => $amount,
+                ':fare_type' => $fareType,
+                ':distance_km' => number_format($distance, 1, '.', ''),
+                ':rate_per_km' => number_format($rate, 2, '.', ''),
+                ':amount' => number_format($amount, 2, '.', ''),
                 ':status' => 'PENDING',
             ]);
             $id = (int) $this->db->lastInsertId();
@@ -164,7 +175,7 @@ class Booking
             );
             $pay->execute([
                 ':booking_id' => $id,
-                ':amount' => $amount,
+                ':amount' => number_format($amount, 2, '.', ''),
                 ':method' => 'PayHere',
             ]);
             $this->db->commit();
@@ -710,6 +721,31 @@ class Booking
         $stmt = $this->db->query($this->tripSql() . ' ORDER BY b.booking_date DESC, b.booking_time DESC');
 
         return $stmt->fetchAll();
+    }
+
+    private function ensureFareColumns(): void
+    {
+        $present = $this->db->query(
+            "SELECT COLUMN_NAME FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'"
+        )->fetchAll(PDO::FETCH_COLUMN);
+        $present = array_map(static fn (mixed $name): string => strtolower((string) $name), $present);
+        $anchor = 'special_requests';
+        $columns = [
+            'fare_type' => 'VARCHAR(50) NULL',
+            'distance_km' => 'DECIMAL(10,1) NULL',
+            'rate_per_km' => 'DECIMAL(10,2) NULL',
+        ];
+        foreach ($columns as $name => $definition) {
+            if (in_array($name, $present, true)) {
+                $anchor = $name;
+                continue;
+            }
+            $position = in_array($anchor, $present, true) ? ' AFTER `' . $anchor . '`' : '';
+            $this->db->exec('ALTER TABLE bookings ADD COLUMN `' . $name . '` ' . $definition . $position);
+            $present[] = $name;
+            $anchor = $name;
+        }
     }
 
     private function selectSql(): string

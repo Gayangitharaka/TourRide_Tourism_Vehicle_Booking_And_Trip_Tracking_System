@@ -59,7 +59,11 @@ ui_open([
     <div class="detail-row"><span>Passengers</span><strong><?= (int) $booking['passenger_count'] ?></strong></div>
     <div class="detail-row"><span>Vehicle</span><strong><?= e($assignedVehicle) ?></strong></div>
     <div class="detail-row"><span>Driver</span><strong><?= e($booking['driver_name'] ?: 'Not assigned yet') ?></strong></div>
-    <div class="detail-row"><span>Amount</span><strong><?= e(ui_money($booking['total_amount'])) ?></strong></div>
+    <?php if ($booking['distance_km'] !== null && $booking['rate_per_km'] !== null): ?>
+      <div class="detail-row"><span>Distance</span><strong><?= e(ui_km($booking['distance_km'])) ?></strong></div>
+      <div class="detail-row"><span>Rate</span><strong><?= e(ui_lkr($booking['rate_per_km'])) ?> / km<?= !empty($booking['fare_type']) ? ' · ' . e($booking['fare_type']) : '' ?></strong></div>
+    <?php endif; ?>
+    <div class="detail-row"><span>Amount</span><strong><?= e(ui_lkr($booking['total_amount'])) ?></strong></div>
     <div class="detail-row"><span>Payment</span><strong><?= e($booking['payment_status'] ?: '—') ?><?= $booking['payment_reference'] ? ' · ' . e($booking['payment_reference']) : '' ?></strong></div>
     <?php if (!empty($booking['special_requests'])): ?>
       <div class="detail-row"><span>Notes</span><strong><?= e($booking['special_requests']) ?></strong></div>

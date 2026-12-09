@@ -55,6 +55,24 @@ function ui_money(int|float $amount): string
     return 'Rs. ' . number_format((float) $amount, 0);
 }
 
+function ui_lkr(int|float|string|null $amount): string
+{
+    $value = round((float) $amount, 2);
+    $decimals = abs($value - round($value)) < 0.001 ? 0 : 2;
+
+    return 'Rs. ' . number_format($value, $decimals);
+}
+
+function ui_km(int|float|string|null $km): string
+{
+    $text = number_format(round((float) $km, 1), 1, '.', '');
+    if (str_ends_with($text, '.0')) {
+        $text = substr($text, 0, -2);
+    }
+
+    return $text . ' km';
+}
+
 function ui_status(string $status): string
 {
     $slug = strtolower((string) preg_replace('/[^a-z0-9]+/i', '-', $status));
@@ -128,6 +146,7 @@ function ui_nav(string $role): array
                 ['id' => 'dashboard', 'label' => 'Dashboard', 'href' => "$b/admin/dashboard.php", 'icon' => 'home'],
                 ['id' => 'bookings', 'label' => 'Bookings', 'href' => "$b/admin/bookings.php", 'icon' => 'list'],
                 ['id' => 'vehicles', 'label' => 'Vehicles', 'href' => "$b/admin/vehicles.php", 'icon' => 'car'],
+                ['id' => 'rates', 'label' => 'Rates', 'href' => "$b/admin/rates.php", 'icon' => 'chart'],
                 ['id' => 'drivers', 'label' => 'Drivers', 'href' => "$b/admin/drivers.php", 'icon' => 'users'],
                 ['id' => 'trips', 'label' => 'Trips', 'href' => "$b/admin/trips.php", 'icon' => 'route'],
                 ['id' => 'maintenance', 'label' => 'Maintenance', 'href' => "$b/admin/maintenance.php", 'icon' => 'wrench'],
@@ -376,6 +395,14 @@ function ui_public_close(): void
 
 function ui_vehicle_cards(string $bookBase, array $vehicles): void
 {
+    $fareRates = [];
+    $rateFile = __DIR__ . '/../models/Rate.php';
+    if (is_file($rateFile)) {
+        require_once $rateFile;
+        foreach ((new Rate())->all() as $row) {
+            $fareRates[$row['vehicle_type']] = $row['rate_per_km'];
+        }
+    }
     if (!$vehicles) {
         echo '<div class="empty-state"><h3>No vehicles match these filters</h3><p>Try another type or passenger count.</p></div>';
         return;
@@ -391,7 +418,9 @@ function ui_vehicle_cards(string $bookBase, array $vehicles): void
         echo '<h3>' . e($vehicle['name']) . '</h3>';
         echo '<p class="v-meta">' . e($vehicle['type']) . ' • ' . (int) $vehicle['seats'] . ' Seats</p>';
         echo '<p class="v-feature">Air Conditioning</p>';
-        echo '<div class="v-card-foot"><div class="v-price"><strong>' . e(ui_money($vehicle['price'])) . '</strong><span> / day</span></div>';
+        $fareType = class_exists('Rate') ? Rate::typeForLabel((string) $vehicle['type']) : '';
+        $fareRate = $fareType !== '' && isset($fareRates[$fareType]) ? $fareRates[$fareType] : null;
+        echo '<div class="v-card-foot"><div class="v-price"><strong>' . e($fareRate === null ? ui_money($vehicle['price']) : ui_lkr($fareRate)) . '</strong><span> / ' . ($fareRate === null ? 'day' : 'km') . '</span></div>';
         echo '<a class="btn btn-primary btn-sm" href="' . e($href) . '">Book Now</a>';
         echo '</div></div></article>';
     }

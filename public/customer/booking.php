@@ -45,7 +45,11 @@ ui_open([
       <div class="detail-row"><span>Notes</span><strong><?= e($booking['special_requests']) ?></strong></div>
     <?php endif; ?>
     <div class="detail-row"><span>Payment</span><strong><?= e($booking['payment_status'] ?: '—') ?></strong></div>
-    <div class="summary-total"><span>Total Amount</span><span><?= e(ui_money($booking['total_amount'])) ?></span></div>
+    <?php if ($booking['distance_km'] !== null && $booking['rate_per_km'] !== null): ?>
+      <div class="detail-row"><span>Distance</span><strong><?= e(ui_km($booking['distance_km'])) ?></strong></div>
+      <div class="detail-row"><span>Rate</span><strong><?= e(ui_lkr($booking['rate_per_km'])) ?> / km<?= !empty($booking['fare_type']) ? ' · ' . e($booking['fare_type']) : '' ?></strong></div>
+    <?php endif; ?>
+    <div class="summary-total"><span>Total Amount</span><span><?= e(ui_lkr($booking['total_amount'])) ?></span></div>
     <div class="form-actions">
       <a class="btn btn-outline" href="<?= e(BASE_URL) ?>/customer/bookings.php">Back</a>
       <?php if (($booking['payment_status'] ?? '') === 'PENDING'): ?>

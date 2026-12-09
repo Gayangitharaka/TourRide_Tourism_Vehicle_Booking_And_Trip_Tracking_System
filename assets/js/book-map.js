@@ -111,6 +111,7 @@
   async function drawRoute() {
     if (!pickupMarker || !destinationMarker || !google.maps.importLibrary) {
       frameMarkers();
+      publishDistance(null);
       return;
     }
     const token = ++routeToken;
@@ -122,7 +123,7 @@
         origin: origin,
         destination: destination,
         travelMode: 'DRIVING',
-        fields: ['path'],
+        fields: ['path', 'distanceMeters'],
       });
       if (token !== routeToken) {
         return;
@@ -130,6 +131,7 @@
       const route = routes && routes[0];
       if (!route || !route.path || !route.path.length) {
         frameMarkers();
+        publishDistance(null);
         return;
       }
       clearLines();
@@ -144,12 +146,21 @@
       bounds.extend(origin);
       bounds.extend(destination);
       fitTo(bounds);
+      publishDistance(route.distanceMeters);
     } catch (error) {
       if (token !== routeToken) {
         return;
       }
       clearLines();
       frameMarkers();
+      publishDistance(null);
+    }
+  }
+
+  function publishDistance(meters) {
+    if (typeof window.tourrideSetDistance === 'function') {
+      var value = typeof meters === 'number' ? meters : Number(meters);
+      window.tourrideSetDistance(value > 0 ? value : null);
     }
   }
 
@@ -217,6 +228,7 @@
         applied[which] = address;
         clearLines();
         frameMarkers();
+        publishDistance(null);
         return;
       }
       const position = await locate(address);
