@@ -200,11 +200,55 @@
   font-size: 0.85rem;
 }
 
+.list-filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.vehicle-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.vehicle-filter label {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.vehicle-filter select {
+  min-width: 16rem;
+  max-width: 22rem;
+  padding: 0.45rem 2rem 0.45rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236c757d' d='M6 8L1 3h10z'/%3E%3C/svg%3E") no-repeat right 0.75rem center;
+  appearance: none;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.vehicle-filter select.filter-type {
+  min-width: 8.5rem;
+  max-width: 10rem;
+}
+
 .tabs {
   display: flex;
   gap: 0.4rem;
   flex-wrap: wrap;
   margin-bottom: 1rem;
+}
+
+.list-filters .tabs {
+  margin-bottom: 0;
 }
 
 .tabs a {
@@ -325,10 +369,13 @@
 .status-active { background: #E7F7EE; color: #1E8C4E; }
 .status-cancelled,
 .status-rejected,
-.status-inactive { background: #FDECEA; color: #C0392B; }
+.status-inactive,
+.status-overdue { background: #FDECEA; color: #C0392B; }
 .status-assigned,
-.status-approved { background: #E7F1FB; color: #182840; }
+.status-approved,
+.status-upcoming { background: #E7F1FB; color: #182840; }
 .status-maintenance,
+.status-in-maintenance,
 .status-due-soon { background: #FFF4E8; color: #D35400; }
 
 .steps {

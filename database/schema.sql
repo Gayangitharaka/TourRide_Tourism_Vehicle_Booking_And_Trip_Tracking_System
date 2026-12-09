@@ -172,3 +172,21 @@ CREATE TABLE maintenance_records (
     CHECK (mileage >= 0),
     CHECK (next_service_mileage IS NULL OR next_service_mileage >= 0)
 ) ENGINE=InnoDB;
+
+CREATE TABLE service_schedules (
+    schedule_id INT AUTO_INCREMENT PRIMARY KEY,
+    service_name VARCHAR(100) NOT NULL UNIQUE,
+    interval_km INT NOT NULL,
+    details VARCHAR(255) NOT NULL DEFAULT '',
+    sort_order INT NOT NULL DEFAULT 0,
+    vehicle_types VARCHAR(100) NULL,
+    CHECK (interval_km > 0)
+) ENGINE=InnoDB;
+
+INSERT INTO service_schedules (service_name, interval_km, details, sort_order, vehicle_types) VALUES
+('Full service', 5000, 'Engine oil and filter, fluid top-up, and general inspection', 10, NULL),
+('Brake service', 5000, 'Brake pads, discs, and adjustment', 20, NULL),
+('Physical inspection', 10000, 'Steering rack, shocks, suspension, tires, alignment, battery, and chassis greasing', 30, NULL),
+('Filter and AC service', 10000, 'Air filter, cabin filter, fuel filter, and AC check', 40, NULL),
+('Gear oil and fluids', 40000, 'Gear oil, transmission fluid, differential oil, coolant, power steering fluid, and brake fluid', 50, NULL),
+('Major service', 80000, 'Timing belt, water pump, clutch inspection, and spark plugs on petrol and hybrid vehicles', 60, NULL);

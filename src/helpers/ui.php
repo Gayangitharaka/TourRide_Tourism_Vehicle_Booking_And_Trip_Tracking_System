@@ -163,7 +163,7 @@ function ui_nav(string $role): array
                 ['id' => 'dashboard', 'label' => 'Dashboard', 'href' => "$b/maintenance/dashboard.php", 'icon' => 'home'],
                 ['id' => 'vehicles', 'label' => 'Vehicles', 'href' => "$b/maintenance/vehicles.php", 'icon' => 'car'],
                 ['id' => 'records', 'label' => 'Maintenance Records', 'href' => "$b/maintenance/records.php", 'icon' => 'wrench'],
-                ['id' => 'due', 'label' => 'Due Services', 'href' => "$b/maintenance/due.php", 'icon' => 'calendar'],
+                ['id' => 'due', 'label' => 'Upcoming Services', 'href' => "$b/maintenance/due.php", 'icon' => 'calendar'],
                 ['id' => 'reports', 'label' => 'Reports', 'href' => "$b/maintenance/reports.php", 'icon' => 'chart'],
             ]],
             ['section' => 'Account', 'items' => [

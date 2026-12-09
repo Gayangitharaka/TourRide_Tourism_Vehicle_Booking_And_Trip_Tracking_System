@@ -4,6 +4,8 @@ require_once __DIR__ . '/../../src/helpers/ui.php';
 require_once __DIR__ . '/../../src/models/Vehicle.php';
 require_once __DIR__ . '/../../src/models/Booking.php';
 require_once __DIR__ . '/../../src/models/Rate.php';
+require_once __DIR__ . '/../../src/models/MaintenanceRecord.php';
+require_once __DIR__ . '/../../src/models/ServiceSchedule.php';
 ui_guard(ROLE_TRANSPORT_OFFICER);
 
 $availableVehicles = (new Vehicle())->countStatus('AVAILABLE');
@@ -13,6 +15,11 @@ $todayTrips = $bookingModel->countTripsOn(date('Y-m-d'));
 $activeTrips = $bookingModel->countActiveTrips();
 $recentBookings = $bookingModel->all(null, 6);
 $fareRates = (new Rate())->all();
+$maintenanceRecords = new MaintenanceRecord();
+$upcomingMaintenance = array_slice(array_values(array_filter(
+    (new ServiceSchedule())->upcoming((new Vehicle())->all(), $maintenanceRecords->latestByType()),
+    [ServiceSchedule::class, 'needsAction']
+)), 0, 3);
 
 ui_open([
     'title' => 'Dashboard',
@@ -84,10 +91,13 @@ ui_open([
   <aside class="panel" style="padding:1.15rem 1.25rem;">
     <h2>Upcoming Maintenance</h2>
     <ul class="mini-list">
-      <?php foreach (sample_upcoming_maintenance() as $item): ?>
+      <?php if ($upcomingMaintenance === []): ?>
+        <li><span>No services are due from the current mileage.</span></li>
+      <?php endif; ?>
+      <?php foreach ($upcomingMaintenance as $item): ?>
         <li>
-          <span><strong><?= e($item['reg']) ?></strong><br><?= e($item['service']) ?></span>
-          <?= ui_status($item['status']) ?>
+          <span><strong><?= e($item['vehicle']['registration_number']) ?></strong><br><?= e($item['schedule']['service_name']) ?></span>
+          <?= ui_status($item['attention']['label']) ?>
         </li>
       <?php endforeach; ?>
     </ul>
