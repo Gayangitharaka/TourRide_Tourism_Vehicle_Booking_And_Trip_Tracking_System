@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../src/middleware/auth.php';
 require_once __DIR__ . '/../../src/helpers/ui.php';
 require_once __DIR__ . '/../../src/models/MaintenanceRecord.php';
+require_once __DIR__ . '/../../src/models/ServiceSchedule.php';
 require_once __DIR__ . '/../../src/models/Vehicle.php';
 ui_guard(ROLE_MAINTENANCE_OFFICER);
 
@@ -22,10 +23,9 @@ if ($from > $to) {
 $records = new MaintenanceRecord();
 $fleet = new Vehicle();
 $rows = $records->all(null, $from, $to);
-$dueRows = $records->due($fleet->all(), $records->latestByVehicle());
 $overdue = 0;
 $dueSoon = 0;
-foreach ($dueRows as $row) {
+foreach ((new ServiceSchedule())->upcoming($fleet->all(), $records->latestByType()) as $row) {
     if ($row['attention']['code'] === 'OVERDUE') {
         $overdue++;
     } elseif ($row['attention']['code'] === 'DUE_SOON') {
