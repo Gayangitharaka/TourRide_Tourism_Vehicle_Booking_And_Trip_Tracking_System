@@ -1,23 +1,15 @@
 <?php
-/** Reports screen. $self is the current page URL. */
-$tab = $_GET['tab'] ?? 'bookings';
-$tabs = ['bookings' => 'Bookings', 'trips' => 'Trips', 'vehicles' => 'Vehicles', 'drivers' => 'Drivers', 'maintenance' => 'Maintenance'];
-$from = $_GET['from'] ?? '2025-10-01';
-$to = $_GET['to'] ?? '2025-10-31';
-$cards = [
-    'bookings' => [['Total Bookings', '45'], ['Completed', '32'], ['Cancelled', '5'], ['Pending', '8']],
-    'trips' => [['Trips', '38'], ['In Progress', '4'], ['Completed', '32'], ['On time', '71%']],
-    'vehicles' => [['Fleet', '18'], ['Available', '14'], ['In Service', '3'], ['Maintenance', '1']],
-    'drivers' => [['Drivers', '16'], ['Available', '11'], ['On Trip', '4'], ['Licence due', '1']],
-    'maintenance' => [['Records', '22'], ['OK', '14'], ['Due Soon', '5'], ['Overdue', '3']],
-];
-$bars = [
-    ['Car', 18, 100],
-    ['Van', 12, 67],
-    ['SUV', 8, 44],
-    ['Bus', 4, 22],
-    ['Minibus', 3, 17],
-];
+/** Transport officer report. The page prepares $tab, $tabs, $from, $to, $cards, $barTitle, $bars, $columns, $tableRows, $empty, and $self. */
+$cell = static function (mixed $value): string {
+    if (is_array($value) && isset($value['status'])) {
+        return ui_status((string) $value['status']);
+    }
+    if (is_array($value) && isset($value['href'])) {
+        return '<a href="' . e((string) $value['href']) . '">' . e((string) $value['text']) . '</a>';
+    }
+
+    return e((string) $value);
+};
 ?>
 <form class="filter-bar" method="get" style="grid-template-columns: 1fr 1fr auto;">
   <input type="hidden" name="tab" value="<?= e($tab) ?>" />
@@ -33,33 +25,55 @@ $bars = [
 </form>
 <nav class="tabs" aria-label="Report">
   <?php foreach ($tabs as $key => $label): ?>
-    <a class="<?= $tab === $key ? 'is-active' : '' ?>" href="<?= e($self) ?>?tab=<?= e($key) ?>&from=<?= e($from) ?>&to=<?= e($to) ?>"><?= e($label) ?></a>
+    <a class="<?= $tab === $key ? 'is-active' : '' ?>" href="<?= e($self) ?>?tab=<?= e($key) ?>&amp;from=<?= e($from) ?>&amp;to=<?= e($to) ?>"><?= e($label) ?></a>
   <?php endforeach; ?>
 </nav>
 <div class="stat-grid">
-  <?php foreach ($cards[$tab] ?? $cards['bookings'] as $card): ?>
+  <?php foreach ($cards as [$label, $value, $icon, $tone]): ?>
     <div class="stat-card">
-      <div class="stat-icon stat-icon-orange"><?= ui_icon('chart') ?></div>
-      <div><div class="stat-value"><?= e($card[1]) ?></div><div class="stat-label"><?= e($card[0]) ?></div></div>
+      <div class="stat-icon stat-icon-<?= e($tone) ?>"><?= ui_icon($icon) ?></div>
+      <div><div class="stat-value"><?= e((string) $value) ?></div><div class="stat-label"><?= e($label) ?></div></div>
     </div>
   <?php endforeach; ?>
 </div>
 <div class="report-grid">
   <section class="panel" style="padding:1.25rem;">
-    <h2>Bookings by Vehicle Type</h2>
-    <div class="bars">
-      <?php foreach ($bars as [$label, $count, $width]): ?>
-        <div class="bar-row">
-          <span><?= e($label) ?></span>
-          <div class="bar-track"><span class="bar-fill" style="width:<?= (int) $width ?>%"></span></div>
-          <strong><?= (int) $count ?></strong>
-        </div>
-      <?php endforeach; ?>
-    </div>
+    <h2><?= e($barTitle) ?></h2>
+    <?php if ($bars === []): ?>
+      <p class="page-lead"><?= e($empty) ?></p>
+    <?php else: ?>
+      <div class="bars">
+        <?php foreach ($bars as $bar): ?>
+          <div class="bar-row">
+            <span><?= e($bar['label']) ?></span>
+            <div class="bar-track"><span class="bar-fill" style="width:<?= (int) $bar['width'] ?>%"></span></div>
+            <strong><?= (int) $bar['count'] ?></strong>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
   </section>
-  <section class="panel" style="padding:1.25rem;text-align:center;">
-    <h2>Trip Status</h2>
-    <div class="ring"><span>71%</span></div>
-    <p class="page-lead" style="margin-top:0.8rem;">Completed trips in the selected range.</p>
+  <section class="table-card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <?php foreach ($columns as $column): ?>
+            <th><?= e($column) ?></th>
+          <?php endforeach; ?>
+        </tr>
+      </thead>
+      <tbody>
+        <?php if ($tableRows === []): ?>
+          <tr><td colspan="<?= count($columns) ?>" class="empty-state"><?= e($empty) ?></td></tr>
+        <?php endif; ?>
+        <?php foreach ($tableRows as $row): ?>
+          <tr>
+            <?php foreach ($row as $value): ?>
+              <td><?= $cell($value) ?></td>
+            <?php endforeach; ?>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
   </section>
 </div>
