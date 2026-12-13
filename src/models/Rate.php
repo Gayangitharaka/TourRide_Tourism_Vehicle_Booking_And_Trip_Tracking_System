@@ -2,7 +2,6 @@
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/Vehicle.php';
-require_once __DIR__ . '/../helpers/samples.php';
 
 class Rate
 {
@@ -45,9 +44,45 @@ class Rate
 
     public static function typeForCatalog(string $catalogId): string
     {
-        $item = sample_catalog_item($catalogId);
+        $slug = strtolower(trim($catalogId));
+        $aliases = [
+            'car' => 'Car',
+            'sedan' => 'Car',
+            'corolla' => 'Car',
+            'suv' => 'SUV',
+            'rav4' => 'SUV',
+            'van' => 'Van',
+            'staria' => 'Van',
+            'bus' => 'Bus',
+            'minibus' => 'Minibus',
+        ];
+        if (isset($aliases[$slug])) {
+            return $aliases[$slug];
+        }
+        foreach (Vehicle::TYPES as $type) {
+            if (strcasecmp($slug, $type) === 0) {
+                return $type;
+            }
+        }
 
-        return self::typeForLabel((string) ($item['type'] ?? 'Car'));
+        return 'Car';
+    }
+
+    public function catalog(): array
+    {
+        $cards = [];
+        foreach ($this->all() as $row) {
+            $type = (string) $row['vehicle_type'];
+            $cards[] = [
+                'id' => strtolower($type),
+                'name' => $type,
+                'type' => $type,
+                'seats' => (int) $row['seats'],
+                'rate' => (float) $row['rate_per_km'],
+            ];
+        }
+
+        return $cards;
     }
 
     public function all(): array

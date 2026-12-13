@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../src/config/app.php';
 require_once __DIR__ . '/../src/config/session.php';
 require_once __DIR__ . '/../src/helpers/ui.php';
+require_once __DIR__ . '/../src/models/Rate.php';
 
 startSession();
 
@@ -57,9 +58,9 @@ ui_public_open('Home', 'home');
     <div class="form-group">
       <label class="form-label" for="passengers">Passengers</label>
       <select class="form-control" id="passengers" name="passengers">
-        <?php for ($i = 1; $i <= 10; $i++): ?>
-          <option value="<?= $i ?>"><?= $i ?></option>
-        <?php endfor; ?>
+        <?php foreach (ui_seat_choices() as $count): ?>
+          <option value="<?= $count ?>"><?= $count ?></option>
+        <?php endforeach; ?>
       </select>
     </div>
     <button class="btn btn-primary" type="submit">Search Vehicles</button>
@@ -67,7 +68,7 @@ ui_public_open('Home', 'home');
 </section>
 
 <section class="home-trust">
-  <article><strong>Wide selection</strong><span>Sedan, SUV, and van</span></article>
+  <article><strong>Wide selection</strong><span>Car, SUV, van, minibus, and bus</span></article>
   <article><strong>Easy booking</strong><span>Trip, payment, confirmation</span></article>
   <article><strong>Safe &amp; secure</strong><span>Licensed drivers</span></article>
   <article><strong>24/7 support</strong><span>From pickup to drop-off</span></article>
@@ -94,7 +95,7 @@ ui_public_open('Home', 'home');
     <h2>You choose the day. We handle the road.</h2>
     <ol class="home-steps">
       <li><strong>Set the trip</strong><span>Pickup, destination, date, and how many seats you need.</span></li>
-      <li><strong>Choose the vehicle</strong><span>A sedan for the airport, an SUV for the hills, a van for a group.</span></li>
+      <li><strong>Choose the vehicle</strong><span>A car for the airport, an SUV for the hills, a van or bus for a group.</span></li>
       <li><strong>Follow the ride</strong><span>Live status from the start time until you arrive.</span></li>
     </ol>
     <a class="btn btn-primary" href="<?= e(BASE_URL) ?>/vehicles.php">See available vehicles</a>
@@ -110,7 +111,7 @@ ui_public_open('Home', 'home');
     <h2>Vehicles for every journey</h2>
     <a href="<?= e(BASE_URL) ?>/vehicles.php">View all vehicles</a>
   </div>
-  <?php ui_vehicle_cards($bookBase, sample_catalog()); ?>
+  <?php ui_vehicle_cards($bookBase, (new Rate())->catalog()); ?>
 </section>
 
 <section class="home-cta" style="background-image:url('<?= e($img) ?>5.jpg')">

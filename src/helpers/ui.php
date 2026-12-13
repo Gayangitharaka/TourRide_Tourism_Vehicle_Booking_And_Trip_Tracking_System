@@ -394,15 +394,20 @@ function ui_public_close(): void
     <?php
 }
 
+function ui_seat_choices(): array
+{
+    return [1, 2, 4, 6, 10, 18, 40];
+}
+
 function ui_vehicle_cards(string $bookBase, array $vehicles): void
 {
-    $fareRates = [];
-    $rateFile = __DIR__ . '/../models/Rate.php';
-    if (is_file($rateFile)) {
-        require_once $rateFile;
-        foreach ((new Rate())->all() as $row) {
-            $fareRates[$row['vehicle_type']] = $row['rate_per_km'];
+    $carry = [];
+    foreach (['pickup', 'destination', 'date', 'passengers'] as $key) {
+        $value = trim((string) ($_GET[$key] ?? ''));
+        if ($value === '' || strcasecmp($value, 'All') === 0) {
+            continue;
         }
+        $carry[$key] = $value;
     }
     if (!$vehicles) {
         echo '<div class="empty-state"><h3>No vehicles match these filters</h3><p>Try another type or passenger count.</p></div>';
@@ -410,18 +415,17 @@ function ui_vehicle_cards(string $bookBase, array $vehicles): void
     }
     echo '<div class="vehicle-grid">';
     foreach ($vehicles as $vehicle) {
-        $href = $bookBase . (str_contains($bookBase, '?') ? '&' : '?') . 'vehicle=' . urlencode($vehicle['id']);
+        $params = $carry;
+        $params['vehicle'] = (string) $vehicle['id'];
+        $href = $bookBase . '?' . http_build_query($params);
         echo '<article class="v-card">';
-        echo '<div class="v-card-media v-tone-' . e(strtolower($vehicle['type'])) . '">';
+        echo '<div class="v-card-media v-tone-' . e(strtolower((string) $vehicle['type'])) . '">';
         echo '<span class="v-type">' . e($vehicle['type']) . '</span>';
         echo ui_logo_mark();
         echo '</div><div class="v-card-body">';
         echo '<h3>' . e($vehicle['name']) . '</h3>';
-        echo '<p class="v-meta">' . e($vehicle['type']) . ' • ' . (int) $vehicle['seats'] . ' Seats</p>';
-        echo '<p class="v-feature">Air Conditioning</p>';
-        $fareType = class_exists('Rate') ? Rate::typeForLabel((string) $vehicle['type']) : '';
-        $fareRate = $fareType !== '' && isset($fareRates[$fareType]) ? $fareRates[$fareType] : null;
-        echo '<div class="v-card-foot"><div class="v-price"><strong>' . e($fareRate === null ? ui_money($vehicle['price']) : ui_lkr($fareRate)) . '</strong><span> / ' . ($fareRate === null ? 'day' : 'km') . '</span></div>';
+        echo '<p class="v-meta">' . (int) $vehicle['seats'] . ' seats</p>';
+        echo '<div class="v-card-foot"><div class="v-price"><strong>' . e(ui_lkr($vehicle['rate'] ?? 0)) . '</strong><span> / km</span></div>';
         echo '<a class="btn btn-primary btn-sm" href="' . e($href) . '">Book Now</a>';
         echo '</div></div></article>';
     }

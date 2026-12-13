@@ -1,7 +1,6 @@
 <?php
 
 require_once __DIR__ . '/../config/database.php';
-require_once __DIR__ . '/../helpers/samples.php';
 
 class Booking
 {
@@ -79,11 +78,6 @@ class Booking
         }
 
         return null;
-    }
-
-    public static function quote(string $catalogId): int
-    {
-        return (int) sample_catalog_item($catalogId)['price'];
     }
 
     public function validate(array $input): array
@@ -710,6 +704,34 @@ class Booking
             $params[':status'] = $status;
         }
         $sql .= ' ORDER BY b.booking_date ASC, b.booking_time ASC';
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
+    public function tripsForCustomer(int $userId, string $tab): array
+    {
+        $statuses = match ($tab) {
+            'upcoming' => ['ASSIGNED'],
+            'in-progress' => ['IN_PROGRESS'],
+            'completed' => ['COMPLETED', 'CANCELLED'],
+            default => [],
+        };
+        if ($statuses === []) {
+            return [];
+        }
+
+        $sql = $this->tripSql() . ' WHERE c.user_id = :user_id AND t.trip_status IN (';
+        $params = [':user_id' => $userId];
+        $marks = [];
+        foreach ($statuses as $index => $status) {
+            $key = ':status' . $index;
+            $marks[] = $key;
+            $params[$key] = $status;
+        }
+        $direction = $tab === 'completed' ? 'DESC' : 'ASC';
+        $sql .= implode(', ', $marks) . ') ORDER BY b.booking_date ' . $direction . ', b.booking_time ' . $direction;
         $stmt = $this->db->prepare($sql);
         $stmt->execute($params);
 

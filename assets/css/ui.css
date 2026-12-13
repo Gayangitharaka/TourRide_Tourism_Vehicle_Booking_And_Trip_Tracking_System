@@ -138,8 +138,11 @@
   height: 72px;
 }
 
+.v-tone-car { background: linear-gradient(145deg, #182840, #1E4E86); }
 .v-tone-suv { background: linear-gradient(145deg, #1E4E86, #0080F8); }
 .v-tone-van { background: linear-gradient(145deg, #101C2E, #3D8BFD); }
+.v-tone-minibus { background: linear-gradient(145deg, #182840, #0080F8); }
+.v-tone-bus { background: linear-gradient(145deg, #101C2E, #182840); }
 
 .v-type {
   position: absolute;

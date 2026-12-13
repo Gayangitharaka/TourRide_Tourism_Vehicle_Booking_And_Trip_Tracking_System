@@ -13,7 +13,7 @@ if ($step < 1 || $step > 3) {
     $step = 1;
 }
 
-$catalogId = (string) ($_POST['vehicle'] ?? $_GET['vehicle'] ?? 'corolla');
+$catalogId = (string) ($_POST['vehicle'] ?? $_GET['vehicle'] ?? 'car');
 $rates = new Rate();
 $fareRates = [];
 $fareSeats = [];
@@ -23,7 +23,6 @@ foreach ($rates->all() as $row) {
 }
 $requestedType = (string) ($_POST['fare_type'] ?? $_GET['fare_type'] ?? '');
 $fareType = in_array($requestedType, Vehicle::TYPES, true) ? $requestedType : Rate::typeForCatalog($catalogId);
-$vehicle = sample_catalog_item($catalogId);
 $errors = [];
 $savedId = (int) ($_GET['id'] ?? 0);
 
