@@ -138,6 +138,7 @@ function ui_nav(string $role): array
                 ['id' => 'location', 'label' => 'Location', 'href' => "$b/driver/location.php", 'icon' => 'pin'],
             ]],
             ['section' => 'Account', 'items' => [
+                ['id' => 'notifications', 'label' => 'Notifications', 'href' => "$b/driver/notifications.php", 'icon' => 'bell'],
                 ['id' => 'profile', 'label' => 'Profile', 'href' => "$b/driver/profile.php", 'icon' => 'user'],
             ]],
         ],
@@ -168,6 +169,7 @@ function ui_nav(string $role): array
                 ['id' => 'reports', 'label' => 'Reports', 'href' => "$b/maintenance/reports.php", 'icon' => 'chart'],
             ]],
             ['section' => 'Account', 'items' => [
+                ['id' => 'notifications', 'label' => 'Notifications', 'href' => "$b/maintenance/notifications.php", 'icon' => 'bell'],
                 ['id' => 'profile', 'label' => 'Profile', 'href' => "$b/maintenance/profile.php", 'icon' => 'user'],
             ]],
         ],
@@ -271,9 +273,30 @@ function ui_notifications_url(string $role): string
     return match ($role) {
         ROLE_CUSTOMER => BASE_URL . '/customer/notifications.php',
         ROLE_TRANSPORT_OFFICER => BASE_URL . '/admin/notifications.php',
-        ROLE_DRIVER => BASE_URL . '/driver/trips.php',
+        ROLE_DRIVER => BASE_URL . '/driver/notifications.php',
+        ROLE_MAINTENANCE_OFFICER => BASE_URL . '/maintenance/notifications.php',
         default => BASE_URL . '/maintenance/due.php',
     };
+}
+
+function ui_notices(array $notices): void
+{
+    if (!$notices) {
+        echo '<div class="empty-state"><h3>No notifications</h3></div>';
+        return;
+    }
+    echo '<ul class="notice-list">';
+    foreach ($notices as $notice) {
+        echo '<li><a href="' . e($notice['href']) . '"><strong>' . e($notice['title']) . '</strong>';
+        if (($notice['detail'] ?? '') !== '') {
+            echo '<span>' . e($notice['detail']) . '</span><br>';
+        }
+        if (($notice['when'] ?? '') !== '') {
+            echo '<small>' . e($notice['when']) . '</small>';
+        }
+        echo '</a></li>';
+    }
+    echo '</ul>';
 }
 
 function ui_pager(int $pages = 3): string
