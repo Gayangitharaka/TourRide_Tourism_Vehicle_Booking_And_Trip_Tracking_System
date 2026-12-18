@@ -190,3 +190,30 @@ INSERT INTO service_schedules (service_name, interval_km, details, sort_order, v
 ('Filter and AC service', 10000, 'Air filter, cabin filter, fuel filter, and AC check', 40, NULL),
 ('Gear oil and fluids', 40000, 'Gear oil, transmission fluid, differential oil, coolant, power steering fluid, and brake fluid', 50, NULL),
 ('Major service', 80000, 'Timing belt, water pump, clutch inspection, and spark plugs on petrol and hybrid vehicles', 60, NULL);
+
+CREATE TABLE user_preferences (
+    user_id INT PRIMARY KEY,
+    email_alerts TINYINT(1) NOT NULL DEFAULT 1,
+    sms_alerts TINYINT(1) NOT NULL DEFAULT 1,
+    travel_reminders TINYINT(1) NOT NULL DEFAULT 0,
+    pending_alerts TINYINT(1) NOT NULL DEFAULT 1,
+    service_alerts TINYINT(1) NOT NULL DEFAULT 1,
+    daily_summary TINYINT(1) NOT NULL DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE password_resets (
+    reset_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    expires_at DATETIME NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE contact_messages (
+    message_id INT AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL,
+    message TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

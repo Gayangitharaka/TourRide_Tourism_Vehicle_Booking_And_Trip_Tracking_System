@@ -64,6 +64,77 @@ class Driver
         return $row ?: null;
     }
 
+    public function findByUserId(int $userId): ?array
+    {
+        $stmt = $this->db->prepare(
+            'SELECT d.*, u.full_name, u.email, u.phone, u.account_status
+             FROM drivers d
+             INNER JOIN users u ON u.user_id = d.user_id
+             WHERE d.user_id = :user_id
+             LIMIT 1'
+        );
+        $stmt->execute([':user_id' => $userId]);
+        $row = $stmt->fetch();
+
+        return $row ?: null;
+    }
+
+    public function saveOwn(int $userId, array $input): array
+    {
+        $current = $this->findByUserId($userId);
+        if ($current === null) {
+            return ['general' => 'Your driver profile could not be found.'];
+        }
+
+        $name = trim((string) ($input['full_name'] ?? ''));
+        $phone = preg_replace('/[\s\-]/', '', trim((string) ($input['phone'] ?? ''))) ?? '';
+        $license = strtoupper(trim((string) ($input['license_number'] ?? '')));
+        $expiry = trim((string) ($input['license_expiry_date'] ?? ''));
+        $errors = [];
+        if (!validateName($name)) {
+            $errors['full_name'] = 'Name must be at least 3 letters.';
+        }
+        if (!validatePhone($phone)) {
+            $errors['phone'] = 'Enter a valid Sri Lanka phone number (+94XXXXXXXXX or 0XXXXXXXXX).';
+        } elseif ($this->users->phoneTaken($phone, $userId)) {
+            $errors['phone'] = 'This phone number is already registered.';
+        }
+        if (!preg_match('/^[A-Z0-9\-]{4,20}$/', $license)) {
+            $errors['license_number'] = 'Enter the driving licence number.';
+        } elseif ($this->taken('license_number', $license, (int) $current['driver_id'])) {
+            $errors['license_number'] = 'This licence number is already registered.';
+        }
+        if (!self::validDate($expiry)) {
+            $errors['license_expiry_date'] = 'Enter the licence expiry date.';
+        }
+        if ($errors !== []) {
+            return $errors;
+        }
+
+        $this->db->beginTransaction();
+        try {
+            $this->users->updateProfile($userId, $name, (string) $current['email'], $phone);
+            $stmt = $this->db->prepare(
+                'UPDATE drivers
+                 SET license_number = :license_number, license_expiry_date = :license_expiry_date
+                 WHERE driver_id = :driver_id'
+            );
+            $stmt->execute([
+                ':license_number' => $license,
+                ':license_expiry_date' => $expiry,
+                ':driver_id' => (int) $current['driver_id'],
+            ]);
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+
+        return [];
+    }
+
     public function validate(array $input, bool $creating, ?array $current = null): array
     {
         $errors = [];

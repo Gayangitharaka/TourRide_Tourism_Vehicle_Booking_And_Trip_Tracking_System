@@ -5,6 +5,7 @@
  */
 
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/validation.php';
 
 class User
 {
@@ -223,5 +224,140 @@ class User
     {
         $stmt = $this->db->prepare('DELETE FROM users WHERE user_id = :user_id');
         $stmt->execute([':user_id' => $userId]);
+    }
+
+    public function passwordHash(int $userId): ?string
+    {
+        $stmt = $this->db->prepare('SELECT password_hash FROM users WHERE user_id = :user_id LIMIT 1');
+        $stmt->execute([':user_id' => $userId]);
+        $hash = $stmt->fetchColumn();
+
+        return $hash === false ? null : (string) $hash;
+    }
+
+    public function changePassword(int $userId, string $current, string $next): ?string
+    {
+        $hash = $this->passwordHash($userId);
+        if ($hash === null || !$this->verifyPassword($current, $hash)) {
+            return 'The current password is incorrect.';
+        }
+        $errors = validatePassword($next);
+        if ($errors !== []) {
+            return $errors[0];
+        }
+        if ($this->verifyPassword($next, $hash)) {
+            return 'Choose a different password from the current one.';
+        }
+        $this->updatePassword($userId, $next);
+
+        return null;
+    }
+
+    public function customerCity(int $userId): string
+    {
+        $stmt = $this->db->prepare('SELECT address FROM customers WHERE user_id = :user_id LIMIT 1');
+        $stmt->execute([':user_id' => $userId]);
+        $city = $stmt->fetchColumn();
+
+        return $city === false || $city === null ? '' : (string) $city;
+    }
+
+    public function saveCustomerCity(int $userId, string $city): void
+    {
+        $city = trim($city);
+        $stmt = $this->db->prepare('SELECT customer_id FROM customers WHERE user_id = :user_id LIMIT 1');
+        $stmt->execute([':user_id' => $userId]);
+        if ($stmt->fetchColumn() === false) {
+            $this->createCustomerProfile($userId, 'Sri Lanka', $city);
+
+            return;
+        }
+        $update = $this->db->prepare('UPDATE customers SET address = :address WHERE user_id = :user_id');
+        $update->execute([
+            ':address' => $city,
+            ':user_id' => $userId,
+        ]);
+    }
+
+    public function issuePasswordReset(string $identity): ?string
+    {
+        $this->ensureResetTable();
+        $identity = trim($identity);
+        if (str_contains($identity, '@')) {
+            $user = $this->findByEmail(strtolower($identity));
+        } else {
+            $phone = preg_replace('/[\s\-]/', '', $identity) ?? '';
+            $user = $this->findByPhone($phone);
+        }
+        if ($user === null || ($user['account_status'] ?? '') !== 'ACTIVE') {
+            return null;
+        }
+
+        $clear = $this->db->prepare('DELETE FROM password_resets WHERE user_id = :user_id');
+        $clear->execute([':user_id' => (int) $user['user_id']]);
+        $token = bin2hex(random_bytes(32));
+        $insert = $this->db->prepare(
+            'INSERT INTO password_resets (user_id, token_hash, expires_at)
+             VALUES (:user_id, :token_hash, DATE_ADD(NOW(), INTERVAL 30 MINUTE))'
+        );
+        $insert->execute([
+            ':user_id' => (int) $user['user_id'],
+            ':token_hash' => hash('sha256', $token),
+        ]);
+
+        return $token;
+    }
+
+    public function resetPassword(string $token, string $password): ?string
+    {
+        $this->ensureResetTable();
+        $errors = validatePassword($password);
+        if ($errors !== []) {
+            return $errors[0];
+        }
+        $stmt = $this->db->prepare(
+            'SELECT reset_id, user_id, expires_at
+             FROM password_resets
+             WHERE token_hash = :token_hash
+             LIMIT 1'
+        );
+        $stmt->execute([':token_hash' => hash('sha256', $token)]);
+        $row = $stmt->fetch();
+        if (!$row || strtotime((string) $row['expires_at']) < time()) {
+            return 'This reset link is no longer valid.';
+        }
+        $this->updatePassword((int) $row['user_id'], $password);
+        $clear = $this->db->prepare('DELETE FROM password_resets WHERE user_id = :user_id');
+        $clear->execute([':user_id' => (int) $row['user_id']]);
+
+        return null;
+    }
+
+    public function resetTokenValid(string $token): bool
+    {
+        if ($token === '') {
+            return false;
+        }
+        $this->ensureResetTable();
+        $stmt = $this->db->prepare(
+            'SELECT expires_at FROM password_resets WHERE token_hash = :token_hash LIMIT 1'
+        );
+        $stmt->execute([':token_hash' => hash('sha256', $token)]);
+        $expires = $stmt->fetchColumn();
+
+        return $expires !== false && strtotime((string) $expires) >= time();
+    }
+
+    private function ensureResetTable(): void
+    {
+        $this->db->exec(
+            'CREATE TABLE IF NOT EXISTS password_resets (
+                reset_id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                token_hash CHAR(64) NOT NULL UNIQUE,
+                expires_at DATETIME NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+            ) ENGINE=InnoDB'
+        );
     }
 }
