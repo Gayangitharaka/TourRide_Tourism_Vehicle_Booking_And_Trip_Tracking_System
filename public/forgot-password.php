@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../src/config/app.php';
 require_once __DIR__ . '/../src/helpers/ui.php';
+require_once __DIR__ . '/../src/helpers/mail.php';
 require_once __DIR__ . '/../src/models/User.php';
 
 startSession();
@@ -20,18 +21,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $errors['identity'] = 'Enter the email or phone on your account.';
         } else {
             try {
-                $token = (new User())->issuePasswordReset($identity);
+                $reset = (new User())->issuePasswordReset($identity);
             } catch (Throwable $e) {
                 error_log('Password reset request failed: ' . $e->getMessage());
-                $token = null;
+                $reset = null;
                 $errors['general'] = 'The reset could not be started. Please try again.';
             }
-            if ($errors === [] && $token !== null) {
-                header('Location: ' . BASE_URL . '/reset-password.php?token=' . urlencode($token));
-                exit();
+            // The link goes only to the account's own email. The page shows the same
+            // message either way, so it does not reveal which accounts exist.
+            if ($reset !== null) {
+                $body = "Use this link to set a new TourRide password. It works once, for 30 minutes.\r\n\r\n"
+                    . mail_link('/reset-password.php?token=' . urlencode($reset['token']))
+                    . "\r\n\r\nIf you did not ask for this, ignore this email. Your password has not changed.";
+                if (!send_mail($reset['email'], 'Reset your TourRide password', $body)) {
+                    error_log('Password reset email could not be sent.');
+                }
             }
             if ($errors === []) {
-                $notice = 'If an account matches that email or phone, the reset page opens next.';
+                $notice = 'If an account matches, a reset link has been sent to its email address. The link works for 30 minutes.';
             }
         }
     }

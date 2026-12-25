@@ -105,7 +105,7 @@ if ($tab === 'bookings') {
     foreach ($bookingRows as $row) {
         $tableRows[] = [
             ['text' => Booking::reference((int) $row['booking_id']), 'href' => BASE_URL . '/admin/booking.php?id=' . (int) $row['booking_id']],
-            date('d M Y', strtotime((string) $row['booking_date'])),
+            Booking::dates($row),
             (string) $row['customer_name'],
             (string) $row['pickup_location'] . ' → ' . (string) $row['destination'],
             ['status' => Booking::label((string) $row['status'])],
@@ -133,7 +133,7 @@ if ($tab === 'trips') {
     $columns = ['Date', 'Customer', 'Driver', 'Vehicle', 'Status'];
     foreach ($tripRows as $row) {
         $tableRows[] = [
-            ['text' => date('d M Y', strtotime((string) $row['booking_date'])), 'href' => BASE_URL . '/admin/booking.php?id=' . (int) $row['booking_id']],
+            ['text' => Booking::dates($row), 'href' => BASE_URL . '/admin/booking.php?id=' . (int) $row['booking_id']],
             (string) $row['customer_name'],
             (string) $row['driver_name'],
             (string) $row['registration_number'],

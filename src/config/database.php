@@ -6,7 +6,9 @@
 
 // Database credentials - update these to match your environment
 define('DB_HOST', 'localhost');
-define('DB_NAME', 'tourride_db');
+if (!defined('DB_NAME')) {
+    define('DB_NAME', 'tourride_db'); // The tests define their own database first.
+}
 define('DB_USER', 'root');
 define('DB_PASS', '');
 define('DB_CHARSET', 'utf8mb4');

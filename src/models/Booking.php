@@ -8,6 +8,9 @@ class Booking
 
     public const TRIP_TYPES = ['Airport Transfer', 'Day Tour', 'Multi-day Tour', 'City Tour'];
 
+    public const MULTI_DAY = 'Multi-day Tour';
+    public const MAX_TOUR_DAYS = 30;
+
     public const LABELS = [
         'PENDING' => 'Pending',
         'APPROVED' => 'Approved',
@@ -28,6 +31,7 @@ class Booking
     public function __construct()
     {
         $this->db = getDB();
+        $this->ensureColumns();
     }
 
     public function customerIdForUser(int $userId): ?int
@@ -51,6 +55,23 @@ class Booking
     public static function reference(int $id): string
     {
         return 'BK' . str_pad((string) $id, 3, '0', STR_PAD_LEFT);
+    }
+
+    /** The date of a booking or trip row, or the first and last date of a tour. */
+    public static function dates(array $row): string
+    {
+        $text = date('d M Y', strtotime((string) $row['booking_date']));
+        if (!empty($row['end_date'])) {
+            $text .= ' to ' . date('d M Y', strtotime((string) $row['end_date']));
+        }
+
+        return $text;
+    }
+
+    /** The last day that a booking needs its vehicle and driver. */
+    public static function lastDay(array $row): string
+    {
+        return (string) ($row['end_date'] ?? $row['booking_date']);
     }
 
     public static function label(string $status): string
@@ -86,6 +107,7 @@ class Booking
         $pickup = trim((string) ($input['pickup'] ?? ''));
         $destination = trim((string) ($input['destination'] ?? ''));
         $date = trim((string) ($input['date'] ?? ''));
+        $endDate = trim((string) ($input['end_date'] ?? ''));
         $time = trim((string) ($input['time'] ?? ''));
         $passengers = trim((string) ($input['passengers'] ?? ''));
         $type = trim((string) ($input['trip_type'] ?? ''));
@@ -106,6 +128,15 @@ class Booking
         }
         if (!preg_match('/^\d{2}:\d{2}(:\d{2})?$/', $time)) {
             $errors['time'] = 'Choose a pickup time.';
+        } elseif ($date === date('Y-m-d') && substr($time, 0, 5) <= date('H:i')) {
+            $errors['time'] = 'That time has already passed today. Choose a later time or another date.';
+        }
+        if ($type === self::MULTI_DAY && !isset($errors['date'])) {
+            if (!$this->validDate($endDate) || $endDate <= $date) {
+                $errors['end_date'] = 'Choose the last day of the tour. It must be after the first day.';
+            } elseif ($endDate > date('Y-m-d', strtotime($date . ' +' . (self::MAX_TOUR_DAYS - 1) . ' days'))) {
+                $errors['end_date'] = 'A tour can be at most ' . self::MAX_TOUR_DAYS . ' days.';
+            }
         }
         if (!preg_match('/^\d+$/', $passengers) || (int) $passengers < 1 || (int) $passengers > 60) {
             $errors['passengers'] = 'Passenger count must be between 1 and 60.';
@@ -134,15 +165,14 @@ class Booking
             $time .= ':00';
         }
 
-        $this->ensureFareColumns();
         $this->db->beginTransaction();
         try {
             $stmt = $this->db->prepare(
                 'INSERT INTO bookings (
-                    customer_id, pickup_location, destination, booking_date, booking_time,
+                    customer_id, pickup_location, destination, booking_date, end_date, booking_time,
                     passenger_count, trip_type, special_requests, fare_type, distance_km, rate_per_km, total_amount, status
                  ) VALUES (
-                    :customer_id, :pickup, :destination, :booking_date, :booking_time,
+                    :customer_id, :pickup, :destination, :booking_date, :end_date, :booking_time,
                     :passengers, :trip_type, :notes, :fare_type, :distance_km, :rate_per_km, :amount, :status
                  )'
             );
@@ -151,6 +181,7 @@ class Booking
                 ':pickup' => trim((string) $input['pickup']),
                 ':destination' => trim((string) $input['destination']),
                 ':booking_date' => trim((string) $input['date']),
+                ':end_date' => trim((string) $input['trip_type']) === self::MULTI_DAY ? trim((string) $input['end_date']) : null,
                 ':booking_time' => $time,
                 ':passengers' => (int) $input['passengers'],
                 ':trip_type' => trim((string) $input['trip_type']),
@@ -294,7 +325,7 @@ class Booking
         $stmt = $this->db->prepare(
             'SELECT COUNT(*) FROM trips t
              INNER JOIN bookings b ON b.booking_id = t.booking_id
-             WHERE b.booking_date = :date AND t.trip_status <> :cancelled'
+             WHERE :date BETWEEN b.booking_date AND COALESCE(b.end_date, b.booking_date) AND t.trip_status <> :cancelled'
         );
         $stmt->execute([':date' => $date, ':cancelled' => 'CANCELLED']);
 
@@ -323,7 +354,7 @@ class Booking
         return null;
     }
 
-    public function availableVehicles(string $date, int $passengers): array
+    public function availableVehicles(string $date, string $lastDay, int $passengers): array
     {
         $stmt = $this->db->prepare(
             'SELECT vehicle_id, registration_number, make, model, vehicle_type, capacity, status
@@ -334,17 +365,18 @@ class Booking
                     SELECT t.vehicle_id
                     FROM trips t
                     INNER JOIN bookings b ON b.booking_id = t.booking_id
-                    WHERE b.booking_date = :trip_date
+                    WHERE b.booking_date <= :last_day
+                      AND COALESCE(b.end_date, b.booking_date) >= :first_day
                       AND t.trip_status IN (\'ASSIGNED\', \'IN_PROGRESS\')
                )
              ORDER BY capacity ASC, registration_number ASC'
         );
-        $stmt->execute([':passengers' => $passengers, ':trip_date' => $date]);
+        $stmt->execute([':passengers' => $passengers, ':first_day' => $date, ':last_day' => $lastDay]);
 
         return $stmt->fetchAll();
     }
 
-    public function availableDrivers(string $date): array
+    public function availableDrivers(string $date, string $lastDay): array
     {
         $stmt = $this->db->prepare(
             'SELECT d.driver_id, d.license_number, d.license_expiry_date, u.full_name, u.phone
@@ -352,17 +384,18 @@ class Booking
              INNER JOIN users u ON u.user_id = d.user_id
              WHERE u.account_status = \'ACTIVE\'
                AND d.availability_status = \'AVAILABLE\'
-               AND d.license_expiry_date >= :trip_date
+               AND d.license_expiry_date >= :licence_day
                AND d.driver_id NOT IN (
                     SELECT t.driver_id
                     FROM trips t
                     INNER JOIN bookings b ON b.booking_id = t.booking_id
-                    WHERE b.booking_date = :same_date
+                    WHERE b.booking_date <= :last_day
+                      AND COALESCE(b.end_date, b.booking_date) >= :first_day
                       AND t.trip_status IN (\'ASSIGNED\', \'IN_PROGRESS\')
                )
              ORDER BY u.full_name ASC'
         );
-        $stmt->execute([':trip_date' => $date, ':same_date' => $date]);
+        $stmt->execute([':licence_day' => $lastDay, ':first_day' => $date, ':last_day' => $lastDay]);
 
         return $stmt->fetchAll();
     }
@@ -390,6 +423,7 @@ class Booking
             $vehicle = $this->lockVehicle($vehicleId);
             $driver = $this->lockDriver($driverId);
             $date = (string) $booking['booking_date'];
+            $lastDay = self::lastDay($booking);
             $passengers = (int) $booking['passenger_count'];
 
             if ($vehicle === null || $vehicle['status'] !== 'AVAILABLE') {
@@ -400,21 +434,21 @@ class Booking
                 $this->db->rollBack();
                 return 'That vehicle does not have enough seats for this booking.';
             }
-            if ($this->vehicleBusy($vehicleId, $date)) {
+            if ($this->vehicleBusy($vehicleId, $date, $lastDay)) {
                 $this->db->rollBack();
-                return 'That vehicle is already assigned on this date.';
+                return 'That vehicle is already assigned on ' . ($lastDay === $date ? 'this date.' : 'one of these dates.');
             }
             if ($driver === null || ($driver['account_status'] ?? '') !== 'ACTIVE' || $driver['availability_status'] !== 'AVAILABLE') {
                 $this->db->rollBack();
                 return 'That driver is not available.';
             }
-            if ((string) $driver['license_expiry_date'] < $date) {
+            if ((string) $driver['license_expiry_date'] < $lastDay) {
                 $this->db->rollBack();
-                return 'That driver\'s licence is expired on the trip date.';
+                return 'That driver\'s licence expires before the trip ends.';
             }
-            if ($this->driverBusy($driverId, $date)) {
+            if ($this->driverBusy($driverId, $date, $lastDay)) {
                 $this->db->rollBack();
-                return 'That driver is already assigned on this date.';
+                return 'That driver is already assigned on ' . ($lastDay === $date ? 'this date.' : 'one of these dates.');
             }
 
             $trip = $this->db->prepare(
@@ -745,8 +779,14 @@ class Booking
         return $stmt->fetchAll();
     }
 
-    private function ensureFareColumns(): void
+    /** Add columns that a database made from an older schema.sql does not have yet. */
+    private function ensureColumns(): void
     {
+        static $ready = false;
+        if ($ready) {
+            return;
+        }
+        $ready = true;
         $present = $this->db->query(
             "SELECT COLUMN_NAME FROM information_schema.COLUMNS
              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'"
@@ -757,6 +797,7 @@ class Booking
             'fare_type' => 'VARCHAR(50) NULL',
             'distance_km' => 'DECIMAL(10,1) NULL',
             'rate_per_km' => 'DECIMAL(10,2) NULL',
+            'end_date' => 'DATE NULL',
         ];
         foreach ($columns as $name => $definition) {
             if (in_array($name, $present, true)) {
@@ -789,7 +830,7 @@ class Booking
 
     private function tripSql(): string
     {
-        return 'SELECT t.*, b.booking_id, b.pickup_location, b.destination, b.booking_date, b.booking_time,
+        return 'SELECT t.*, b.booking_id, b.pickup_location, b.destination, b.booking_date, b.end_date, b.booking_time,
                     b.passenger_count, b.trip_type, b.special_requests, b.status AS booking_status,
                     c.user_id AS customer_user_id, u.full_name AS customer_name, u.phone AS customer_phone,
                     v.registration_number, v.make AS vehicle_make, v.model AS vehicle_model, v.current_odometer,
@@ -882,30 +923,32 @@ class Booking
         return $row ?: null;
     }
 
-    private function vehicleBusy(int $vehicleId, string $date): bool
+    private function vehicleBusy(int $vehicleId, string $date, string $lastDay): bool
     {
         $stmt = $this->db->prepare(
             'SELECT COUNT(*) FROM trips t
              INNER JOIN bookings b ON b.booking_id = t.booking_id
              WHERE t.vehicle_id = :vehicle_id
-               AND b.booking_date = :trip_date
+               AND b.booking_date <= :last_day
+               AND COALESCE(b.end_date, b.booking_date) >= :first_day
                AND t.trip_status IN (\'ASSIGNED\', \'IN_PROGRESS\')'
         );
-        $stmt->execute([':vehicle_id' => $vehicleId, ':trip_date' => $date]);
+        $stmt->execute([':vehicle_id' => $vehicleId, ':first_day' => $date, ':last_day' => $lastDay]);
 
         return (int) $stmt->fetchColumn() > 0;
     }
 
-    private function driverBusy(int $driverId, string $date): bool
+    private function driverBusy(int $driverId, string $date, string $lastDay): bool
     {
         $stmt = $this->db->prepare(
             'SELECT COUNT(*) FROM trips t
              INNER JOIN bookings b ON b.booking_id = t.booking_id
              WHERE t.driver_id = :driver_id
-               AND b.booking_date = :trip_date
+               AND b.booking_date <= :last_day
+               AND COALESCE(b.end_date, b.booking_date) >= :first_day
                AND t.trip_status IN (\'ASSIGNED\', \'IN_PROGRESS\')'
         );
-        $stmt->execute([':driver_id' => $driverId, ':trip_date' => $date]);
+        $stmt->execute([':driver_id' => $driverId, ':first_day' => $date, ':last_day' => $lastDay]);
 
         return (int) $stmt->fetchColumn() > 0;
     }

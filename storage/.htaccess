@@ -1,0 +1,2 @@
+# Saved emails contain password reset links. Never serve this folder.
+Require all denied

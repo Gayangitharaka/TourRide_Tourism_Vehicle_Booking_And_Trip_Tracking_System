@@ -82,7 +82,7 @@ ui_open([
             <td><?= e($row['customer_name']) ?></td>
             <td><?= e($row['trip_type']) ?></td>
             <td><?= ui_status(Booking::label($row['status'])) ?></td>
-            <td><?= e(date('d M Y', strtotime((string) $row['booking_date']))) ?></td>
+            <td><?= e(Booking::dates($row)) ?></td>
           </tr>
         <?php endforeach; ?>
       </tbody>

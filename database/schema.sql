@@ -94,6 +94,7 @@ CREATE TABLE bookings (
     pickup_location VARCHAR(255) NOT NULL,
     destination VARCHAR(255) NOT NULL,
     booking_date DATE NOT NULL,
+    end_date DATE NULL, -- last day of a multi-day tour; NULL means one day
     booking_time TIME NOT NULL,
     passenger_count INT NOT NULL,
     trip_type VARCHAR(50) NOT NULL,
@@ -109,6 +110,7 @@ CREATE TABLE bookings (
     ) DEFAULT 'PENDING',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (customer_id) REFERENCES customers(customer_id),
+    CHECK (end_date IS NULL OR end_date > booking_date),
     CHECK (passenger_count > 0),
     CHECK (total_amount >= 0)
 ) ENGINE=InnoDB;
