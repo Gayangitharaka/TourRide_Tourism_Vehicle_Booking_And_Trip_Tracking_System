@@ -576,7 +576,8 @@ input[type="file"]::file-selector-button:hover {
   align-items: start;
 }
 
-.trip-layout .data-table {
+.trip-layout .data-table,
+.two-col .data-table {
   min-width: 0;
 }
 
@@ -813,7 +814,7 @@ input[type="file"]::file-selector-button:hover {
 
 .report-grid {
   display: grid;
-  grid-template-columns: 1.3fr 0.7fr;
+  grid-template-columns: minmax(0, 1fr); /* full width, so no table column is cut off */
   gap: 1.25rem;
 }
 

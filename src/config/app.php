@@ -12,6 +12,9 @@ define('APP_VERSION', '1.0.0');
 // Base URL - adjust to match your server setup
 define('BASE_URL', '/TourRide_Tourism_Vehicle_Booking_And_Trip_Tracking_System/public');
 
+// Bookings are for Sri Lanka, so "today" and "now" must mean Sri Lanka time.
+date_default_timezone_set('Asia/Colombo');
+
 // Role Constants
 define('ROLE_CUSTOMER', 'CUSTOMER');
 define('ROLE_TRANSPORT_OFFICER', 'TRANSPORT_OFFICER');

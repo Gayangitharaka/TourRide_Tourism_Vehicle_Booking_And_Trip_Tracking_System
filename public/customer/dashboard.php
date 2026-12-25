@@ -58,7 +58,7 @@ ui_open([
         <?php foreach ($bookings as $booking): ?>
           <tr>
             <td><?= e(Booking::reference((int) $booking['booking_id'])) ?></td>
-            <td><?= e(date('d M Y', strtotime((string) $booking['booking_date']))) ?></td>
+            <td><?= e(Booking::dates($booking)) ?></td>
             <td><?= e($booking['pickup_location'] . ' → ' . $booking['destination']) ?></td>
             <td><?= ui_status(Booking::label($booking['status'])) ?></td>
             <td><a href="<?= e(BASE_URL) ?>/customer/booking.php?id=<?= (int) $booking['booking_id'] ?>">View</a></td>

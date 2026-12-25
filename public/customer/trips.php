@@ -35,7 +35,7 @@ ui_open([
       <?php foreach ($rows as $row): ?>
         <tr>
           <td><?= e(Booking::reference((int) $row['booking_id'])) ?></td>
-          <td><?= e(date('d M Y', strtotime((string) $row['booking_date']))) ?><br><?= e(date('h:i A', strtotime((string) $row['booking_time']))) ?></td>
+          <td><?= e(Booking::dates($row)) ?><br><?= e(date('h:i A', strtotime((string) $row['booking_time']))) ?></td>
           <td><?= e($row['pickup_location'] . ' → ' . $row['destination']) ?></td>
           <td><?= e($row['registration_number']) ?></td>
           <td><?= ui_status(Booking::tripLabel((string) $row['trip_status'])) ?></td>

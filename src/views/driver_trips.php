@@ -76,7 +76,7 @@ $tabs = [
         <?php foreach ($trips as $trip): ?>
           <tr class="<?= $current && (int) $trip['trip_id'] === (int) $current['trip_id'] ? 'is-selected' : '' ?>">
             <td><?= e(Booking::reference((int) $trip['booking_id'])) ?></td>
-            <td><?= e(date('d M Y', strtotime((string) $trip['booking_date']))) ?><br><?= e(date('h:i A', strtotime((string) $trip['booking_time']))) ?></td>
+            <td><?= e(Booking::dates($trip)) ?><br><?= e(date('h:i A', strtotime((string) $trip['booking_time']))) ?></td>
             <td><?= e($trip['pickup_location'] . ' → ' . $trip['destination']) ?></td>
             <td><?= ui_status(Booking::tripLabel($trip['trip_status'])) ?></td>
             <td><a href="<?= e(BASE_URL) ?>/driver/trips.php?tab=<?= e($tab) ?>&amp;trip=<?= (int) $trip['trip_id'] ?>">View</a></td>
@@ -101,7 +101,7 @@ $tabs = [
       <div class="detail-row"><span>Phone</span><strong><?php $driverPhoneHref = maps_phone_href((string) ($current['customer_phone'] ?? '')); if ($driverPhoneHref !== ''): ?><a href="<?= e($driverPhoneHref) ?>"><?= e($current['customer_phone']) ?></a><?php else: ?>—<?php endif; ?></strong></div>
       <div class="detail-row"><span>Trip</span><strong><?= e((string) $current['trip_type']) ?></strong></div>
       <div class="detail-row"><span>Vehicle</span><strong><?= e(maps_vehicle($current)) ?></strong></div>
-      <div class="detail-row"><span>Booked</span><strong><?= e(date('d M Y', strtotime((string) $current['booking_date']))) ?>, <?= e(date('h:i A', strtotime((string) $current['booking_time']))) ?></strong></div>
+      <div class="detail-row"><span>Booked</span><strong><?= e(Booking::dates($current)) ?>, <?= e(date('h:i A', strtotime((string) $current['booking_time']))) ?></strong></div>
       <div class="detail-row"><span>Passengers</span><strong><?= (int) $current['passenger_count'] ?></strong></div>
       <div class="detail-row"><span>Pickup</span><strong><?= e($current['pickup_location']) ?></strong></div>
       <div class="detail-row"><span>Destination</span><strong><?= e($current['destination']) ?></strong></div>

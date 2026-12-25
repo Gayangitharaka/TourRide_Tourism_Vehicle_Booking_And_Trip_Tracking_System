@@ -36,8 +36,8 @@ $reference = Booking::reference((int) $booking['booking_id']);
 $waiting = in_array($booking['status'], ['PENDING', 'APPROVED'], true) && empty($booking['trip_id']);
 $paid = ($booking['payment_status'] ?? '') === 'SUCCESS';
 $canAssign = $waiting && $paid;
-$vehicles = $canAssign ? $bookings->availableVehicles((string) $booking['booking_date'], (int) $booking['passenger_count']) : [];
-$drivers = $canAssign ? $bookings->availableDrivers((string) $booking['booking_date']) : [];
+$vehicles = $canAssign ? $bookings->availableVehicles((string) $booking['booking_date'], Booking::lastDay($booking), (int) $booking['passenger_count']) : [];
+$drivers = $canAssign ? $bookings->availableDrivers((string) $booking['booking_date'], Booking::lastDay($booking)) : [];
 $assignedVehicle = !empty($booking['vehicle_make'])
     ? $booking['vehicle_make'] . ' ' . $booking['vehicle_model'] . ' · ' . $booking['registration_number']
     : 'Not assigned yet';
@@ -54,7 +54,7 @@ ui_open([
     <div class="pay-brand"><h2 style="margin:0;"><?= e($booking['customer_name']) ?></h2><?= ui_status(Booking::label($booking['status'])) ?></div>
     <div class="detail-row"><span>Phone</span><strong><?= e($booking['customer_phone'] ?: '—') ?></strong></div>
     <div class="detail-row"><span>Trip type</span><strong><?= e($booking['trip_type']) ?></strong></div>
-    <div class="detail-row"><span>Date</span><strong><?= e(date('d M Y', strtotime((string) $booking['booking_date']))) ?>, <?= e(date('h:i A', strtotime((string) $booking['booking_time']))) ?></strong></div>
+    <div class="detail-row"><span>Date</span><strong><?= e(Booking::dates($booking)) ?>, <?= e(date('h:i A', strtotime((string) $booking['booking_time']))) ?></strong></div>
     <div class="detail-row"><span>Route</span><strong><?= e($booking['pickup_location'] . ' → ' . $booking['destination']) ?></strong></div>
     <div class="detail-row"><span>Passengers</span><strong><?= (int) $booking['passenger_count'] ?></strong></div>
     <div class="detail-row"><span>Vehicle</span><strong><?= e($assignedVehicle) ?></strong></div>
@@ -80,11 +80,11 @@ ui_open([
   <aside class="summary-card">
     <?php if ($canAssign): ?>
       <h2>Assign vehicle and driver</h2>
-      <p class="page-lead">Only vehicles with enough seats and drivers with a valid licence who are free on <?= e(date('d M Y', strtotime((string) $booking['booking_date']))) ?> are listed.</p>
+      <p class="page-lead">Only vehicles with enough seats and drivers with a valid licence who are free for <?= e(Booking::dates($booking)) ?> are listed.</p>
       <?php if (!$vehicles || !$drivers): ?>
         <div class="alert alert-warning" role="status">
-          <?= !$vehicles ? 'No suitable vehicle is free on this date.' : '' ?>
-          <?= !$drivers ? ' No suitable driver is free on this date.' : '' ?>
+          <?= !$vehicles ? 'No suitable vehicle is free for this trip.' : '' ?>
+          <?= !$drivers ? ' No suitable driver is free for this trip.' : '' ?>
           The assignment cannot be completed until both are available.
         </div>
       <?php endif; ?>

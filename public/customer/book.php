@@ -30,7 +30,8 @@ $fields = [
     'trip_type' => (string) ($_POST['trip_type'] ?? $_GET['trip_type'] ?? 'Airport Transfer'),
     'pickup' => (string) ($_POST['pickup'] ?? $_GET['pickup'] ?? 'Bandaranaike International Airport'),
     'destination' => (string) ($_POST['destination'] ?? $_GET['destination'] ?? 'Kandy'),
-    'date' => (string) ($_POST['date'] ?? $_GET['date'] ?? date('Y-m-d')),
+    'date' => (string) ($_POST['date'] ?? $_GET['date'] ?? date('Y-m-d', strtotime(date('H:i') < '10:00' ? 'today' : 'tomorrow'))),
+    'end_date' => (string) ($_POST['end_date'] ?? $_GET['end_date'] ?? ''),
     'time' => (string) ($_POST['time'] ?? $_GET['time'] ?? '10:00'),
     'passengers' => (string) ($_POST['passengers'] ?? $_GET['passengers'] ?? '1'),
     'notes' => (string) ($_POST['notes'] ?? $_GET['notes'] ?? ''),
@@ -110,7 +111,15 @@ if ($step === 2 && !$fareFits) {
 if ($step === 2 && $quote === null && $fareFits && empty($errors['general'])) {
     $errors['general'] = 'The driving distance could not be calculated. Check the pickup and destination.';
 }
-$displayDate = $fields['date'] !== '' ? date('d M Y', strtotime($fields['date']) ?: time()) : '';
+if ($step === 2 && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $errors += $bookings->validate($fields);
+}
+// These can only be corrected on the first step, so payment stays off until then.
+$needsBack = array_diff(array_keys($errors), ['general']) !== [];
+$displayDate = isset($errors['date']) ? '—' : Booking::dates([
+    'booking_date' => $fields['date'],
+    'end_date' => $fields['trip_type'] === Booking::MULTI_DAY && !isset($errors['end_date']) ? $fields['end_date'] : null,
+]);
 $displayTime = $fields['time'] !== '' ? date('h:i A', strtotime($fields['time']) ?: time()) : '';
 
 ui_open([
@@ -184,6 +193,10 @@ if ($step === 1):
       <label class="form-label" for="date">Date</label>
       <input class="form-control" id="date" type="date" name="date" required min="<?= e(date('Y-m-d')) ?>" value="<?= e($fields['date']) ?>" />
     </div>
+    <div class="form-group" id="end-date-group" <?= $fields['trip_type'] === Booking::MULTI_DAY ? '' : 'hidden' ?>>
+      <label class="form-label" for="end_date">Last Day of Tour</label>
+      <input class="form-control" id="end_date" type="date" name="end_date" value="<?= e($fields['end_date']) ?>" />
+    </div>
     <div class="form-group">
       <label class="form-label" for="passengers">Passengers</label>
       <input class="form-control" id="passengers" type="number" min="1" max="60" name="passengers" required value="<?= e($fields['passengers']) ?>" />
@@ -222,6 +235,7 @@ if ($step === 1):
       <input type="hidden" name="pickup" value="<?= e($fields['pickup']) ?>" />
       <input type="hidden" name="destination" value="<?= e($fields['destination']) ?>" />
       <input type="hidden" name="date" value="<?= e($fields['date']) ?>" />
+      <input type="hidden" name="end_date" value="<?= e($fields['end_date']) ?>" />
       <input type="hidden" name="time" value="<?= e($fields['time']) ?>" />
       <input type="hidden" name="passengers" value="<?= e($fields['passengers']) ?>" />
       <input type="hidden" name="notes" value="<?= e($fields['notes']) ?>" />
@@ -231,8 +245,8 @@ if ($step === 1):
         <div class="alert alert-warning" role="status">The sandbox keys are not in the .env file yet. Copy .env.example to .env and add the Merchant ID, Merchant Secret, App ID, and App Secret from sandbox.payhere.lk.</div>
       <?php endif; ?>
       <div class="form-actions">
-        <a class="btn btn-outline" href="<?= e(BASE_URL) ?>/customer/book.php?step=1&vehicle=<?= e($catalogId) ?>&fare_type=<?= e($fareType) ?>&trip_type=<?= e($fields['trip_type']) ?>&pickup=<?= e($fields['pickup']) ?>&destination=<?= e($fields['destination']) ?>&date=<?= e($fields['date']) ?>&time=<?= e($fields['time']) ?>&passengers=<?= e($fields['passengers']) ?>&notes=<?= e($fields['notes']) ?>">Back</a>
-        <button class="btn btn-primary" type="submit" <?= payhere_ready() && $quote !== null ? '' : 'disabled' ?>>Pay with PayHere</button>
+        <a class="btn btn-outline" href="<?= e(BASE_URL) ?>/customer/book.php?step=1&vehicle=<?= e($catalogId) ?>&fare_type=<?= e($fareType) ?>&trip_type=<?= e($fields['trip_type']) ?>&pickup=<?= e($fields['pickup']) ?>&destination=<?= e($fields['destination']) ?>&date=<?= e($fields['date']) ?>&end_date=<?= e($fields['end_date']) ?>&time=<?= e($fields['time']) ?>&passengers=<?= e($fields['passengers']) ?>&notes=<?= e($fields['notes']) ?>">Back</a>
+        <button class="btn btn-primary" type="submit" <?= payhere_ready() && $quote !== null && !$needsBack ? '' : 'disabled' ?>>Pay with PayHere</button>
       </div>
     </form>
   </section>
@@ -258,7 +272,7 @@ if ($step === 1):
   </div>
   <div class="detail-row"><span>Status</span><strong><?= e(Booking::label($saved['status'])) ?></strong></div>
   <div class="detail-row"><span>Trip</span><strong><?= e($saved['trip_type']) ?></strong></div>
-  <div class="detail-row"><span>When</span><strong><?= e(date('d M Y', strtotime((string) $saved['booking_date']))) ?>, <?= e(date('h:i A', strtotime((string) $saved['booking_time']))) ?></strong></div>
+  <div class="detail-row"><span>When</span><strong><?= e(Booking::dates($saved)) ?>, <?= e(date('h:i A', strtotime((string) $saved['booking_time']))) ?></strong></div>
   <div class="detail-row"><span>Route</span><strong><?= e($saved['pickup_location']) ?> → <?= e($saved['destination']) ?></strong></div>
   <div class="detail-row"><span>Payment</span><strong><?= e($saved['payment_status'] ?: 'PENDING') ?></strong></div>
   <?php if ($saved['distance_km'] !== null && $saved['rate_per_km'] !== null): ?>
@@ -352,6 +366,22 @@ if (passengersEl) {
   passengersEl.addEventListener('change', tourrideFitVehicles);
 }
 tourrideFitVehicles();
+function tourrideTourDates() {
+  var isTour = document.getElementById('trip_type').value === <?= json_encode(Booking::MULTI_DAY) ?>;
+  var first = document.getElementById('date').value;
+  var last = document.getElementById('end_date');
+  document.getElementById('end-date-group').hidden = !isTour;
+  last.required = isTour;
+  last.disabled = !isTour;
+  if (first) {
+    var next = new Date(first + 'T00:00:00Z');
+    next.setUTCDate(next.getUTCDate() + 1);
+    last.min = next.toISOString().slice(0, 10);
+  }
+}
+document.getElementById('trip_type').addEventListener('change', tourrideTourDates);
+document.getElementById('date').addEventListener('change', tourrideTourDates);
+tourrideTourDates();
 </script>
     <?php
     maps_book_scripts();

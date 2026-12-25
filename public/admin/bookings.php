@@ -29,7 +29,7 @@ ui_open([
         <tr>
           <td><?= e(Booking::reference((int) $row['booking_id'])) ?></td>
           <td><?= e($row['customer_name']) ?></td>
-          <td><?= e(date('d M Y', strtotime((string) $row['booking_date']))) ?></td>
+          <td><?= e(Booking::dates($row)) ?></td>
           <td><?= e($row['trip_type']) ?></td>
           <td><?= e($row['pickup_location'] . ' → ' . $row['destination']) ?></td>
           <td><?= ui_status(Booking::label($row['status'])) ?></td>

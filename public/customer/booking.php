@@ -31,7 +31,7 @@ ui_open([
       <h2 style="margin:0;">Trip details</h2>
       <?= ui_status(Booking::label($booking['status'])) ?>
     </div>
-    <div class="detail-row"><span>Date</span><strong><?= e(date('d M Y', strtotime((string) $booking['booking_date']))) ?>, <?= e(date('h:i A', strtotime((string) $booking['booking_time']))) ?></strong></div>
+    <div class="detail-row"><span>Date</span><strong><?= e(Booking::dates($booking)) ?>, <?= e(date('h:i A', strtotime((string) $booking['booking_time']))) ?></strong></div>
     <div class="detail-row"><span>Trip type</span><strong><?= e($booking['trip_type']) ?></strong></div>
     <div class="detail-row"><span>Pickup</span><strong><?= e($booking['pickup_location']) ?></strong></div>
     <div class="detail-row"><span>Destination</span><strong><?= e($booking['destination']) ?></strong></div>

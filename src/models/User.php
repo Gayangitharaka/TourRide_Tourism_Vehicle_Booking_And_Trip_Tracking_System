@@ -279,7 +279,12 @@ class User
         ]);
     }
 
-    public function issuePasswordReset(string $identity): ?string
+    /**
+     * Create a reset token. The caller must send it to the returned email and
+     * must not show it to the person who asked. Returns null if there is no
+     * active account, or if a token was already issued in the last minute.
+     */
+    public function issuePasswordReset(string $identity): ?array
     {
         $this->ensureResetTable();
         $identity = trim($identity);
@@ -290,6 +295,15 @@ class User
             $user = $this->findByPhone($phone);
         }
         if ($user === null || ($user['account_status'] ?? '') !== 'ACTIVE') {
+            return null;
+        }
+
+        $recent = $this->db->prepare(
+            'SELECT COUNT(*) FROM password_resets
+             WHERE user_id = :user_id AND expires_at > DATE_ADD(NOW(), INTERVAL 29 MINUTE)'
+        );
+        $recent->execute([':user_id' => (int) $user['user_id']]);
+        if ((int) $recent->fetchColumn() > 0) {
             return null;
         }
 
@@ -305,7 +319,7 @@ class User
             ':token_hash' => hash('sha256', $token),
         ]);
 
-        return $token;
+        return ['email' => (string) $user['email'], 'token' => $token];
     }
 
     public function resetPassword(string $token, string $password): ?string
@@ -315,22 +329,33 @@ class User
         if ($errors !== []) {
             return $errors[0];
         }
-        $stmt = $this->db->prepare(
-            'SELECT reset_id, user_id, expires_at
-             FROM password_resets
-             WHERE token_hash = :token_hash
-             LIMIT 1'
-        );
-        $stmt->execute([':token_hash' => hash('sha256', $token)]);
-        $row = $stmt->fetch();
-        if (!$row || strtotime((string) $row['expires_at']) < time()) {
-            return 'This reset link is no longer valid.';
-        }
-        $this->updatePassword((int) $row['user_id'], $password);
-        $clear = $this->db->prepare('DELETE FROM password_resets WHERE user_id = :user_id');
-        $clear->execute([':user_id' => (int) $row['user_id']]);
+        $this->db->beginTransaction();
+        try {
+            // MySQL wrote expires_at, so MySQL checks it. PHP may use another timezone.
+            $stmt = $this->db->prepare(
+                'SELECT user_id
+                 FROM password_resets
+                 WHERE token_hash = :token_hash AND expires_at > NOW()
+                 LIMIT 1 FOR UPDATE'
+            );
+            $stmt->execute([':token_hash' => hash('sha256', $token)]);
+            $userId = $stmt->fetchColumn();
+            if ($userId === false) {
+                $this->db->rollBack();
+                return 'This reset link is no longer valid.';
+            }
+            $this->updatePassword((int) $userId, $password);
+            $clear = $this->db->prepare('DELETE FROM password_resets WHERE user_id = :user_id');
+            $clear->execute([':user_id' => (int) $userId]);
+            $this->db->commit();
 
-        return null;
+            return null;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function resetTokenValid(string $token): bool
@@ -340,12 +365,11 @@ class User
         }
         $this->ensureResetTable();
         $stmt = $this->db->prepare(
-            'SELECT expires_at FROM password_resets WHERE token_hash = :token_hash LIMIT 1'
+            'SELECT COUNT(*) FROM password_resets WHERE token_hash = :token_hash AND expires_at > NOW()'
         );
         $stmt->execute([':token_hash' => hash('sha256', $token)]);
-        $expires = $stmt->fetchColumn();
 
-        return $expires !== false && strtotime((string) $expires) >= time();
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     private function ensureResetTable(): void

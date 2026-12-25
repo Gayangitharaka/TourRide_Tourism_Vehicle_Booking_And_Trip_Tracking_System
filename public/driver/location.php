@@ -92,7 +92,7 @@ $reference = Booking::reference((int) $trip['booking_id']);
 $vehicle = maps_vehicle($trip);
 $phone = trim((string) ($trip['customer_phone'] ?? ''));
 $phoneHref = maps_phone_href($phone);
-$when = date('d M Y', strtotime((string) $trip['booking_date'])) . ', ' . date('h:i A', strtotime((string) $trip['booking_time']));
+$when = Booking::dates($trip) . ', ' . date('h:i A', strtotime((string) $trip['booking_time']));
 $notes = trim((string) ($trip['special_requests'] ?? ''));
 ?>
 <div class="split">

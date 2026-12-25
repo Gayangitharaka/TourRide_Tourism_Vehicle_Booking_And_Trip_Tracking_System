@@ -4,6 +4,8 @@
  * TourRide - Tourism Vehicle Booking and Trip Tracking System
  */
 
+require_once __DIR__ . '/database.php';
+
 /**
  * Start session securely if not already started
  */
@@ -49,12 +51,30 @@ function setUserSession(array $user): void
 }
 
 /**
- * Check if user is logged in
+ * Check if user is logged in.
+ *
+ * The account is read again once per request, so deactivating an account or
+ * changing its role ends any session that is already open.
  */
 function isLoggedIn(): bool
 {
+    static $checked = false;
+
     startSession();
-    return isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true;
+    if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true) {
+        return false;
+    }
+    if (!$checked) {
+        $stmt = getDB()->prepare('SELECT role FROM users WHERE user_id = :id AND account_status = \'ACTIVE\'');
+        $stmt->execute([':id' => (int) $_SESSION['user_id']]);
+        if ($stmt->fetchColumn() !== $_SESSION['role']) {
+            $_SESSION = [];
+            return false;
+        }
+        $checked = true;
+    }
+
+    return true;
 }
 
 /**
